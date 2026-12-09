@@ -1,7 +1,7 @@
 name: postpurush
 description: "PostPurush, a local-first API client."
 publish_to: 'none'
-version: 0.0.1+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.13.2
