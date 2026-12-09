@@ -182,9 +182,12 @@ class WorkspaceController extends Notifier<WorkspaceState> {
 
   // Opening and closing.
 
-  /// A blank request, focused. Returns its id.
-  String openBlank() {
-    final ApiRequest draft = ApiRequest.blank(newId());
+  /// A blank request, focused. Optional [folderId] pre-assigns the target folder
+  /// when created from inside a folder.
+  String openBlank({String? folderId}) {
+    final ApiRequest draft = ApiRequest.blank(newId()).copyWith(
+      folderId: folderId,
+    );
     _setTabs(<WorkspaceTab>[...state.tabs, WorkspaceTab(draft: draft)],
         activeIndex: state.tabs.length);
     return draft.id;
@@ -289,17 +292,24 @@ class WorkspaceController extends Notifier<WorkspaceState> {
 
   /// Writes the draft as it stands. [folderId] and [name] come from the save
   /// sheet on a first save; afterwards Save writes in place.
-  Future<void> save({String? name, String? folderId}) async {
+  Future<void> save({
+    String? name,
+    String? folderId,
+    bool setFolder = false,
+  }) async {
     final WorkspaceTab? tab = state.active;
     if (tab == null) return;
+    final String? resolvedFolder = setFolder
+        ? folderId
+        : (folderId ?? tab.draft.folderId);
     final ApiRequest saved = tab.draft.copyWith(
       name: name ?? tab.draft.name,
-      folderId: folderId ?? tab.draft.folderId,
+      folderId: resolvedFolder,
       updatedAt: DateTime.now(),
     );
     await _collections.saveRequest(saved);
-    if (folderId != null) {
-      await _appState.write(StateKeys.lastFolder, folderId);
+    if (resolvedFolder != null) {
+      await _appState.write(StateKeys.lastFolder, resolvedFolder);
     }
     _replace(tab.copyWith(draft: saved, saved: saved));
   }

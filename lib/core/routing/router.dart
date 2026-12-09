@@ -21,7 +21,6 @@ import '../../features/home/edit_home_widgets_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/more/more_screen.dart';
 import '../../features/network/network_speed_screen.dart';
-import '../../features/search/search_screen.dart';
 import '../../features/settings/data_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/settings/theme_screen.dart';
@@ -45,13 +44,15 @@ GoRouter buildRouter({required bool onboarded}) {
       ),
       GoRoute(
         path: Routes.workspace,
-        pageBuilder: (BuildContext c, GoRouterState s) =>
-            appPage<void>(state: s, child: const WorkspaceScreen()),
+        pageBuilder: (BuildContext c, GoRouterState s) => appPage<void>(
+          state: s,
+          slideUp: true,
+          child: const WorkspaceScreen(),
+        ),
       ),
       GoRoute(
-        path: Routes.collections,
-        pageBuilder: (BuildContext c, GoRouterState s) =>
-            appPage<void>(state: s, child: const CollectionsScreen()),
+        path: Routes.search,
+        redirect: (BuildContext c, GoRouterState s) => Routes.explore,
       ),
       GoRoute(
         path: Routes.editHomeWidgets,
@@ -67,6 +68,17 @@ GoRouter buildRouter({required bool onboarded}) {
         path: Routes.devTools,
         pageBuilder: (BuildContext c, GoRouterState s) =>
             appPage<void>(state: s, child: const DevToolsScreen()),
+        routes: <RouteBase>[
+          GoRoute(
+            path: ':tool',
+            pageBuilder: (BuildContext c, GoRouterState s) => appPage<void>(
+              state: s,
+              child: DevToolsScreen(
+                initialTool: DevTool.tryParse(s.pathParameters['tool']),
+              ),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: Routes.data,
@@ -178,12 +190,7 @@ GoRouter buildRouter({required bool onboarded}) {
               List<Widget> children,
             ) => BranchStack(
               index: shell.currentIndex,
-              onSelect: (int i) => onTabSelected(
-                context,
-                shell,
-                i,
-                searchPath: Routes.search,
-              ),
+              onSelect: (int i) => onTabSelected(context, shell, i),
               children: children,
             ),
         builder:
@@ -196,12 +203,7 @@ GoRouter buildRouter({required bool onboarded}) {
                   NavShell(
                     index: shell.currentIndex,
                     tabCount: shell.route.branches.length,
-                    onSelect: (int i) => onTabSelected(
-                      context,
-                      shell,
-                      i,
-                      searchPath: Routes.search,
-                    ),
+                    onSelect: (int i) => onTabSelected(context, shell, i),
                     onAdd: () {
                       ref.read(workspaceProvider.notifier).openBlank();
                       context.push(Routes.workspace);
@@ -264,13 +266,11 @@ GoRouter buildRouter({required bool onboarded}) {
             preload: true,
             routes: <RouteBase>[
               GoRoute(
-                path: Routes.search,
-                builder: (BuildContext c, GoRouterState s) => WarmTab(
+                path: Routes.collections,
+                builder: (BuildContext c, GoRouterState s) => const WarmTab(
                   branch: 2,
-                  delay: const Duration(milliseconds: 600),
-                  child: SearchScreen(
-                    focusToken: s.uri.queryParameters['focus'],
-                  ),
+                  delay: Duration(milliseconds: 600),
+                  child: CollectionsScreen(),
                 ),
               ),
             ],

@@ -4,34 +4,71 @@ import 'package:go_router/go_router.dart';
 import '../core/motion/motion.dart';
 import '../core/theme/tokens.dart';
 
-/// The push transition: Material's shared-axis Z.
-///
-/// The incoming page rises from 92% and fades in while the outgoing one sinks
-/// away behind it and fades out, so a push reads as one surface replacing
-/// another rather than a cut. Both halves matter: without the outgoing scale
-/// the change is easy to miss, which is what "no animation" usually means.
-///
-/// Under reduced motion it is a 90 ms cross-fade and nothing moves.
+/// Push page transition aligned with Kuber:
+/// - Normal routes use Material 3's [ZoomPageTransitionsBuilder] (crisp scale
+///   + fade + predictive back), dropping to an instant cross-fade under
+///   [MotionLevel.off].
+/// - [slideUp] (used for the Add Request workspace) slides up from the bottom
+///   on `Curves.easeOutCubic`, matching Kuber's Add Transaction transition.
 CustomTransitionPage<T> appPage<T>({
   required Widget child,
   required GoRouterState state,
+  bool slideUp = false,
 }) {
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
-    transitionDuration: Motion.containerTransform,
-    reverseTransitionDuration: Motion.containerTransform,
+    transitionDuration: slideUp
+        ? const Duration(milliseconds: 300)
+        : Motion.containerTransform,
+    reverseTransitionDuration: slideUp
+        ? const Duration(milliseconds: 250)
+        : Motion.containerTransform,
     transitionsBuilder:
         (
           BuildContext context,
           Animation<double> animation,
           Animation<double> secondary,
           Widget child,
-        ) => SharedAxisTransition(
-          animation: animation,
-          secondaryAnimation: secondary,
-          child: child,
-        ),
+        ) {
+          final MotionLevel level = Motion.levelOf(context);
+          if (level == MotionLevel.off) {
+            final Animation<double> instant = CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0, 0.375, curve: Curves.linear),
+            );
+            return FadeTransition(opacity: instant, child: child);
+          }
+          if (slideUp) {
+            final Offset begin = level == MotionLevel.subtle
+                ? const Offset(0, 0.25)
+                : const Offset(0, 1);
+            final Animation<double> curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: begin,
+                end: Offset.zero,
+              ).animate(curved),
+              child: FadeTransition(
+                opacity: level == MotionLevel.subtle
+                    ? curved
+                    : kAlwaysCompleteAnimation,
+                child: child,
+              ),
+            );
+          }
+          return const ZoomPageTransitionsBuilder().buildTransitions(
+            ModalRoute.of(context)! as PageRoute<dynamic>,
+            context,
+            animation,
+            secondary,
+            child,
+          );
+        },
   );
 }
 

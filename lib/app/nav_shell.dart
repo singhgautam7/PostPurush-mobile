@@ -10,26 +10,22 @@ import '../core/theme/palette.dart';
 import '../core/theme/tokens.dart';
 import 'nav_bar.dart';
 
-const int kSearchTab = 2;
+const int kFoldersTab = 2;
 
 /// Handles bottom navigation taps matching Kuber:
 /// - Switching tabs slides via [BranchStack] + [WarmTab].
 /// - Tapping the active tab scrolls its vertical scrollable back to the top
-///   without resetting stack state. On Search, also focuses the search bar.
+///   without resetting stack state.
 void onTabSelected(
   BuildContext context,
   StatefulNavigationShell shell,
-  int index, {
-  required String searchPath,
-}) {
+  int index,
+) {
   if (index != shell.currentIndex) {
     shell.goBranch(index);
     return;
   }
   scrollTabToTop(shell.route.branches[index].navigatorKey.currentContext);
-  if (index == kSearchTab) {
-    context.go('$searchPath?focus=${DateTime.now().millisecondsSinceEpoch}');
-  }
 }
 
 void scrollTabToTop(BuildContext? nav) {
@@ -331,7 +327,10 @@ class NavHidden extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void set({required bool hidden}) => state = hidden;
+  void set({required bool hidden}) {
+    if (!ref.mounted) return;
+    state = hidden;
+  }
 }
 
 /// Hosts [BranchStack] pages, floating [NavPill], and contextual [NavFab].

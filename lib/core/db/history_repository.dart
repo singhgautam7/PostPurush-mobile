@@ -122,9 +122,38 @@ class HistoryRepository {
         ),
       );
 
+  Future<void> addAll(List<HistoryEntry> entries) async {
+    if (entries.isEmpty) return;
+    await _db.batch((Batch b) {
+      b.insertAllOnConflictUpdate(_db.historyEntries, <HistoryEntriesCompanion>[
+        for (final HistoryEntry entry in entries)
+          HistoryEntriesCompanion.insert(
+            id: entry.id,
+            sentAt: entry.sentAt.millisecondsSinceEpoch,
+            status: Value<int>(entry.status),
+            durationMs: Value<int>(entry.durationMs),
+            sizeBytes: Value<int>(entry.sizeBytes),
+            method: Value<String>(entry.method.label),
+            host: Value<String>(entry.host),
+            path: Value<String>(entry.path),
+            name: Value<String>(entry.name),
+            folderId: Value<String?>(entry.folderId),
+            data: jsonEncode(entry.toJson()),
+          ),
+      ]);
+    });
+  }
+
   Future<void> delete(String id) => (_db.delete(_db.historyEntries)
         ..where((HistoryEntries t) => t.id.equals(id)))
       .go();
+
+  Future<void> deleteMany(Set<String> ids) {
+    if (ids.isEmpty) return Future<void>.value();
+    return (_db.delete(_db.historyEntries)
+          ..where((HistoryEntries t) => t.id.isIn(ids)))
+        .go();
+  }
 
   Future<void> clear() => _db.delete(_db.historyEntries).go();
 

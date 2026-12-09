@@ -70,12 +70,6 @@ class _OpenRequestsWidget extends ConsumerWidget {
         SectionHeader(
           label: 'Open requests',
           note: '${tabs.length} open',
-          trailing: AppButton(
-            label: 'Workspace',
-            compact: true,
-            type: AppButtonType.text,
-            onPressed: () => context.push(Routes.workspace),
-          ),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -371,12 +365,12 @@ class _FoldersWidget extends ConsumerWidget {
             label: 'See all',
             compact: true,
             type: AppButtonType.text,
-            onPressed: () => context.push(Routes.collections),
+            onPressed: () => context.go(Routes.collections),
           ),
         ),
         if (folders.isEmpty && requests.isEmpty)
           AppCard(
-            onTap: () => context.push(Routes.collections),
+            onTap: () => context.go(Routes.collections),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: Space.sm,
@@ -396,7 +390,7 @@ class _FoldersWidget extends ConsumerWidget {
                       label: 'Open Folders',
                       compact: true,
                       type: AppButtonType.secondary,
-                      onPressed: () => context.push(Routes.collections),
+                      onPressed: () => context.go(Routes.collections),
                     ),
                     AppButton(
                       label: 'Browse Explore',
@@ -427,7 +421,7 @@ class _FoldersWidget extends ConsumerWidget {
                     size: IconSpec.small,
                     color: c.iconMuted,
                   ),
-                  onTap: () => context.push(Routes.collections),
+                  onTap: () => context.go(Routes.collections),
                 ),
               if (folders.isEmpty)
                 for (final ApiRequest r in requests.take(3))

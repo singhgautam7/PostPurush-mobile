@@ -788,20 +788,24 @@ class _EmptyPanel extends StatelessWidget {
       foregroundPainter: DashedBorderPainter(c.outline, radius: Radii.card),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          Space.screen,
-          Space.screen,
-          Space.screen,
-          Space.xs,
+          Space.lg,
+          Space.lg,
+          Space.lg,
+          Space.sm,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: Space.md,
+          spacing: Space.xs,
           children: <Widget>[
             Text(
               note,
               style: AppType.note.copyWith(color: c.onSurfaceVariant),
             ),
-            AddRowButton(label: label, onPressed: onAdd),
+            AddRowButton(
+              label: label,
+              padding: EdgeInsets.zero,
+              onPressed: onAdd,
+            ),
           ],
         ),
       ),

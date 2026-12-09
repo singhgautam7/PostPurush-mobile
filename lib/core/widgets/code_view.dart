@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../models/environment.dart';
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
@@ -43,7 +44,8 @@ class CodeLine {
 class JsonOutline {
   JsonOutline._(this.lines, this.valid, this.raw);
 
-  /// Null [folded] folds nothing.
+  /// Null [folded] folds nothing. Set [compact] to render valid JSON on one
+  /// colored line without re-indenting.
   factory JsonOutline.of(
     String source, {
     required AppColors colors,
@@ -51,6 +53,7 @@ class JsonOutline {
     Set<String> folded = const <String>{},
     Environment? env,
     bool raw = false,
+    bool compact = false,
   }) {
     // Raw means the bytes as they came back, so it is never re-indented.
     final Object? root = raw ? null : _tryDecode(source);
@@ -67,6 +70,15 @@ class JsonOutline {
       folded: folded,
       env: env,
     );
+    if (compact) {
+      final List<InlineSpan> spans = <InlineSpan>[];
+      emitter.compactValue(root, spans);
+      return JsonOutline._(
+        <CodeLine>[CodeLine(number: 1, spans: spans, text: jsonEncode(root))],
+        true,
+        source,
+      );
+    }
     emitter.value(root, path: r'$', indent: 0, suffix: '');
     return JsonOutline._(emitter.lines, true, source);
   }
@@ -138,6 +150,36 @@ class _Emitter {
   static const String _indentUnit = '  ';
 
   TextStyle get _punc => base.copyWith(color: colors.synPunctuation);
+
+  void compactValue(Object? value, List<InlineSpan> out) {
+    if (value is Map<String, dynamic>) {
+      out.add(TextSpan(text: '{', style: _punc));
+      final List<String> keys = value.keys.toList();
+      for (int i = 0; i < keys.length; i++) {
+        out.add(
+          TextSpan(
+            text: jsonEncode(keys[i]),
+            style: base.copyWith(color: colors.synKey),
+          ),
+        );
+        out.add(TextSpan(text: ':', style: _punc));
+        compactValue(value[keys[i]], out);
+        if (i < keys.length - 1) out.add(TextSpan(text: ',', style: _punc));
+      }
+      out.add(TextSpan(text: '}', style: _punc));
+      return;
+    }
+    if (value is List<Object?>) {
+      out.add(TextSpan(text: '[', style: _punc));
+      for (int i = 0; i < value.length; i++) {
+        compactValue(value[i], out);
+        if (i < value.length - 1) out.add(TextSpan(text: ',', style: _punc));
+      }
+      out.add(TextSpan(text: ']', style: _punc));
+      return;
+    }
+    out.addAll(_scalarSpans(value));
+  }
 
   /// Emits [value], which may be a scalar, a map or a list.
   void value(
@@ -401,31 +443,24 @@ class SliverCodeView extends StatefulWidget {
   State<SliverCodeView> createState() => _SliverCodeViewState();
 }
 
-class _SliverCodeViewState extends State<SliverCodeView> {
+class _SliverCodeViewState extends State<SliverCodeView>
+    with SingleTickerProviderStateMixin {
   final Set<String> _folded = <String>{};
 
   /// How far the block is scrolled sideways, shared by every line.
-  ///
-  /// Not a Scrollable per line: separate Scrollables sharing a controller do
-  /// not follow one another, so only the line under the finger moved. One
-  /// offset applied through a Transform moves the whole block as one sheet of
-  /// text, and the list stays virtualised.
   double _offsetX = 0;
   double _overflowX = 0;
+  late final AnimationController _bounceX = AnimationController.unbounded(
+    vsync: this,
+  )..addListener(() {
+      if (mounted) setState(() => _offsetX = _bounceX.value);
+    });
+
+  static const double _maxOverscroll = 36;
 
   /// The height of one line, measured from the shared style.
-  ///
-  /// A line that scrolls sideways is laid out at its full width through an
-  /// [OverflowBox], and an OverflowBox takes the biggest size it is offered:
-  /// inside a list that is unbounded vertically, so it has to be told how tall
-  /// a line is.
   double _lineHeight = 0;
 
-  /// The parsed document, kept until something it was built from changes.
-  ///
-  /// Parsing and colouring a response is the most expensive thing this widget
-  /// does, and it used to happen on every build: once per fold, and once per
-  /// frame of a sideways drag. A 200 KB body made that visible.
   JsonOutline? _outline;
   _OutlineKey? _key;
 
@@ -436,11 +471,38 @@ class _SliverCodeViewState extends State<SliverCodeView> {
   /// every layout pass.
   double _widest = 0;
 
+  @override
+  void dispose() {
+    _bounceX.dispose();
+    super.dispose();
+  }
+
+  void _dragStart(DragStartDetails details) {
+    _bounceX.stop();
+  }
+
   void _drag(DragUpdateDetails details) {
     if (_overflowX <= 0) return;
-    setState(
-      () => _offsetX = (_offsetX - details.delta.dx).clamp(0.0, _overflowX),
-    );
+    final double raw = _offsetX - details.delta.dx;
+    double next = raw;
+    if (raw < 0) {
+      next = (raw * 0.35).clamp(-_maxOverscroll, 0.0);
+    } else if (raw > _overflowX) {
+      final double extra = raw - _overflowX;
+      next = _overflowX + (extra * 0.35).clamp(0.0, _maxOverscroll);
+    }
+    setState(() => _offsetX = next);
+  }
+
+  void _dragEnd(DragEndDetails details) {
+    if (_offsetX >= 0 && _offsetX <= _overflowX) return;
+    final double target = _offsetX.clamp(0.0, _overflowX);
+    if (Motion.levelOf(context) == MotionLevel.off) {
+      setState(() => _offsetX = target);
+      return;
+    }
+    _bounceX.value = _offsetX;
+    _bounceX.springTo(target, Motion.springDefault).catchError((_) {});
   }
 
   @override
@@ -450,6 +512,7 @@ class _SliverCodeViewState extends State<SliverCodeView> {
     // nodes that have nothing to do with it.
     if (old.source != widget.source) {
       _folded.clear();
+      _bounceX.stop();
       _offsetX = 0;
     }
   }
@@ -492,13 +555,12 @@ class _SliverCodeViewState extends State<SliverCodeView> {
       );
     }
 
-    // How far the widest line runs past the viewport, measured once per build
-    // from the longest string rather than by laying every line out.
+    // How far the widest line runs past the viewport plus trailing end space.
     return SliverLayoutBuilder(
       builder: (BuildContext context, SliverConstraints constraints) {
         final double available = constraints.crossAxisExtent - _gutter;
-        _overflowX = math.max(0, _widest - available);
-        if (_offsetX > _overflowX) _offsetX = _overflowX;
+        _overflowX = math.max(0, _widest + Space.lg - available);
+        if (_offsetX > _overflowX + _maxOverscroll) _offsetX = _overflowX;
         return SliverList.builder(
           itemCount: lines.length,
           itemBuilder: (BuildContext context, int i) => _Line(
@@ -506,7 +568,9 @@ class _SliverCodeViewState extends State<SliverCodeView> {
             wrap: false,
             offsetX: _offsetX,
             height: _lineHeight,
+            onHorizontalDragStart: _overflowX > 0 ? _dragStart : null,
             onHorizontalDrag: _overflowX > 0 ? _drag : null,
+            onHorizontalDragEnd: _overflowX > 0 ? _dragEnd : null,
             onToggleFold: _toggle,
           ),
         );
@@ -552,7 +616,9 @@ class _Line extends StatelessWidget {
     required this.wrap,
     this.offsetX = 0,
     this.height,
+    this.onHorizontalDragStart,
     this.onHorizontalDrag,
+    this.onHorizontalDragEnd,
     this.onToggleFold,
   });
 
@@ -565,7 +631,9 @@ class _Line extends StatelessWidget {
   /// The measured height of one line, which a sideways line needs because it
   /// sizes itself to what it is given rather than to its text.
   final double? height;
+  final ValueChanged<DragStartDetails>? onHorizontalDragStart;
   final ValueChanged<DragUpdateDetails>? onHorizontalDrag;
+  final ValueChanged<DragEndDetails>? onHorizontalDragEnd;
   final void Function(String path)? onToggleFold;
 
   @override
@@ -640,7 +708,10 @@ class _Line extends StatelessWidget {
     // moves; the vertical gesture still belongs to the list above.
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: onHorizontalDragStart,
       onHorizontalDragUpdate: onHorizontalDrag,
+      onHorizontalDragEnd: onHorizontalDragEnd,
+      onHorizontalDragCancel: () => onHorizontalDragEnd?.call(DragEndDetails()),
       child: body,
     );
   }
@@ -654,6 +725,7 @@ class CodeBlock extends StatelessWidget {
     this.env,
     this.onSurface = false,
     this.showLineNumbers = false,
+    this.compact = false,
     this.maxHeight,
     super.key,
   });
@@ -664,6 +736,7 @@ class CodeBlock extends StatelessWidget {
   /// True inside a sheet, where the sheet already owns `surfaceContainer`.
   final bool onSurface;
   final bool showLineNumbers;
+  final bool compact;
 
   /// Caps the block and lets the code scroll inside it, both ways.
   ///
@@ -681,6 +754,7 @@ class CodeBlock extends StatelessWidget {
       colors: c,
       base: base,
       env: env,
+      compact: compact,
     );
     final bool scrolls = maxHeight != null;
     final Widget lines = Column(

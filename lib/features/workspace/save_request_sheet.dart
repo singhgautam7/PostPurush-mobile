@@ -133,7 +133,7 @@ class _SaveFormState extends ConsumerState<_SaveForm> {
         SectionHeader(
           label: 'Save to',
           note: _folder == widget.initialFolder && _folder != null
-              ? 'last used'
+              ? (widget.request.folderId != null ? 'selected folder' : 'last used')
               : null,
         ),
         RowGroup(

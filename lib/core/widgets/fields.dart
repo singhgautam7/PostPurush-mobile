@@ -6,6 +6,7 @@ import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'app_icon_button.dart';
+import 'cards.dart';
 
 /// A labelled text field: a 12dp label, then a 56dp well that takes a 2dp
 /// `primary` border while it is focused (board 2.10).
@@ -356,14 +357,21 @@ class SwitchRow extends StatelessWidget {
     final AppColors c = context.colors;
     return InkWell(
       enableFeedback: false,
-      splashFactory: NoSplash.splashFactory,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      customBorder: const InsetRowBorder(4, BorderRadius.all(Radius.circular(16))),
+      overlayColor: rowPressedLayer(c),
       onTap: () {
         AppHaptics.tick();
         onChanged(!value);
       },
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.only(left: Space.lg, right: Space.md),
+        constraints: BoxConstraints(minHeight: note != null ? 72 : 56),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.md,
+          Space.md,
+        ),
         child: Row(
           spacing: 13,
           children: <Widget>[

@@ -25,6 +25,7 @@ import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/cards.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/fields.dart';
+import '../../core/widgets/method_filter_sheet.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/states.dart';
 import '../workspace/save_request_sheet.dart';
@@ -41,12 +42,15 @@ class ExploreScreen extends ConsumerStatefulWidget {
   ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+class _ExploreScreenState extends ConsumerState<ExploreScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _search = TextEditingController();
   final FocusNode _focus = FocusNode();
-  bool _showAllCategories = false;
-
-  static const int _collapsedCategories = 7;
+  late final AnimationController _bodyAnim = AnimationController(
+    vsync: this,
+    duration: Motion.lensSwap,
+    value: 1,
+  );
 
   @override
   void initState() {
@@ -56,9 +60,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   void dispose() {
+    _bodyAnim.dispose();
     _search.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _replayBodyTransition() {
+    if (!mounted) return;
+    if (Motion.levelOf(context) == MotionLevel.off) {
+      _bodyAnim.value = 1;
+      return;
+    }
+    _bodyAnim.forward(from: 0);
   }
 
   void _openSurprise(List<ExploreApi> pool) {
@@ -70,6 +84,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<ExploreFilters>(exploreFiltersProvider, (
+      ExploreFilters? prev,
+      ExploreFilters next,
+    ) {
+      if (prev == null) return;
+      final bool chipsChanged =
+          prev.httpsOnly != next.httpsOnly ||
+          prev.auths.length != next.auths.length ||
+          !prev.auths.containsAll(next.auths) ||
+          prev.methods.length != next.methods.length ||
+          !prev.methods.containsAll(next.methods) ||
+          prev.category != next.category;
+      if (chipsChanged) _replayBodyTransition();
+    });
+
     final AsyncValue<List<ExploreApi>> apisAsync = ref.watch(
       exploreApisProvider,
     );
@@ -87,14 +116,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       for (final ExploreApi api in all)
         if (api.auth == ApiAuth.none && api.https) api,
     ];
-    final List<ExploreApi> queryShowcase = <ExploreApi>[
-      for (final ExploreApi api in all)
-        if (api.samples.any((ApiSample s) => s.method == HttpMethod.query)) api,
-    ];
 
-    final List<ExploreCategory> visibleCategories = _showAllCategories
-        ? categories
-        : categories.take(_collapsedCategories).toList(growable: false);
+    final Animation<double> bodyFade = CurvedAnimation(
+      parent: _bodyAnim,
+      curve: Motion.curveOf(context, Motion.decelerate),
+    );
+    final bool reducedMotion = Motion.levelOf(context) != MotionLevel.expressive;
 
     return Scaffold(
       backgroundColor: context.colors.surface,
@@ -102,7 +129,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         scrollAway: true,
         header: AppHeader(
           title: 'Explore',
-          subtitle: '${all.length} public APIs offline',
           actions: <Widget>[
             AppIconButton(
               icon: Icons.casino_outlined,
@@ -132,15 +158,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               Space.xs,
             ),
             sliver: SliverToBoxAdapter(
-              child: _FilterChipsSection(
-                filters: filters,
-                categories: categories,
-                visibleCategories: visibleCategories,
-                showAllCategories: _showAllCategories,
-                onToggleShowAllCategories: () => setState(
-                  () => _showAllCategories = !_showAllCategories,
-                ),
-              ),
+              child: _FilterRow(filters: filters),
             ),
           ),
           if (apisAsync.isLoading)
@@ -158,108 +176,98 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
             )
-          else if (!filters.any) ...<Widget>[
-            if (queryShowcase.isNotEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.screen,
-                  Space.lg,
-                  Space.screen,
-                  0,
+          else
+            SliverFadeTransition(
+              opacity: bodyFade,
+              sliver: AnimatedBuilder(
+                animation: bodyFade,
+                builder: (BuildContext _, Widget? sliver) => SliverPadding(
+                  padding: EdgeInsets.only(
+                    top: reducedMotion ? 0 : (1 - bodyFade.value) * 10,
+                  ),
+                  sliver: sliver,
                 ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: Space.md,
-                    children: <Widget>[
-                      SectionHeader(
-                        label: 'HTTP QUERY & Sandboxes',
-                        note: '${queryShowcase.length} ready',
-                        accent: true,
-                        trailing: AppButton(
-                          label: 'Filter QUERY',
-                          compact: true,
-                          type: AppButtonType.text,
-                          onPressed: () => ref
-                              .read(exploreFiltersProvider.notifier)
-                              .toggleQueryMethod(),
+                child: SliverMainAxisGroup(
+                  slivers: <Widget>[
+                    if (!filters.any) ...<Widget>[
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.screen,
+                          Space.section,
+                          Space.screen,
+                          Space.md,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: SectionHeader(
+                            label: 'Browse categories',
+                            note: '${categories.length} groups',
+                          ),
                         ),
                       ),
-                      _SpotlightCarousel(apis: queryShowcase.take(5).toList()),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.screen,
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: categories.length,
+                          separatorBuilder: (BuildContext _, int _) =>
+                              const SizedBox(height: Space.sm),
+                          itemBuilder: (BuildContext context, int i) {
+                            final ExploreCategory cat = categories[i];
+                            return _CategoryCard(category: cat);
+                          },
+                        ),
+                      ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: Space.bottomSafe),
+                      ),
+                    ] else if (matches.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _NoResults(
+                          filters: filters,
+                          all: all,
+                          savedUrls: savedUrls,
+                          onClearQuery: _search.clear,
+                        ),
+                      )
+                    else ...<Widget>[
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.screen,
+                          Space.lg,
+                          Space.screen,
+                          Space.sm,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: SectionHeader(
+                            label: filters.category ?? 'Matching APIs',
+                            note: '${matches.length} found',
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.screen,
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: matches.length,
+                          separatorBuilder: (BuildContext _, int _) =>
+                              const SizedBox(height: Space.sm),
+                          itemBuilder: (BuildContext context, int i) => ApiRow(
+                            api: matches[i],
+                            showCategory: filters.category == null,
+                          ),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: Space.bottomSafe),
+                      ),
                     ],
-                  ),
-                ),
-              ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.section,
-                Space.screen,
-                Space.md,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: SectionHeader(
-                  label: 'Browse categories',
-                  note: '${categories.length} groups',
+                  ],
                 ),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-              sliver: SliverList.separated(
-                itemCount: categories.length,
-                separatorBuilder: (BuildContext _, int _) =>
-                    const SizedBox(height: Space.sm),
-                itemBuilder: (BuildContext context, int i) {
-                  final ExploreCategory cat = categories[i];
-                  return _CategoryCard(category: cat);
-                },
-              ),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: Space.bottomSafe),
-            ),
-          ] else if (matches.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _NoResults(
-                filters: filters,
-                all: all,
-                savedUrls: savedUrls,
-                onClearQuery: _search.clear,
-              ),
-            )
-          else ...<Widget>[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.lg,
-                Space.screen,
-                Space.sm,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: SectionHeader(
-                  label: filters.category ?? 'Matching APIs',
-                  note: '${matches.length} found',
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-              sliver: SliverList.separated(
-                itemCount: matches.length,
-                separatorBuilder: (BuildContext _, int _) =>
-                    const SizedBox(height: Space.sm),
-                itemBuilder: (BuildContext context, int i) => ApiRow(
-                  api: matches[i],
-                  showCategory: filters.category == null,
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: Space.bottomSafe),
-            ),
-          ],
         ],
       ),
     ),
@@ -267,211 +275,51 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 }
 
-class _FilterChipsSection extends ConsumerWidget {
-  const _FilterChipsSection({
-    required this.filters,
-    required this.categories,
-    required this.visibleCategories,
-    required this.showAllCategories,
-    required this.onToggleShowAllCategories,
-  });
+class _FilterRow extends ConsumerWidget {
+  const _FilterRow({required this.filters});
 
   final ExploreFilters filters;
-  final List<ExploreCategory> categories;
-  final List<ExploreCategory> visibleCategories;
-  final bool showAllCategories;
-  final VoidCallback onToggleShowAllCategories;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ExploreFiltersController ctrl = ref.read(
       exploreFiltersProvider.notifier,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Space.sm,
-      children: <Widget>[
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: PillChip.runSpacing,
-          children: <Widget>[
-            PillChip(
-              label: 'Ready to try',
-              selected: filters.readyOnly,
-              showCheck: true,
-              onTap: ctrl.toggleReady,
-            ),
-            PillChip(
-              label: 'QUERY',
-              selected: filters.queryMethodOnly,
-              showCheck: true,
-              onTap: ctrl.toggleQueryMethod,
-            ),
-            PillChip(
-              label: 'Write',
-              selected: filters.writesOnly,
-              showCheck: true,
-              onTap: ctrl.toggleWrites,
-            ),
-            PillChip(
-              label: 'No auth',
-              selected: filters.auths.contains(ApiAuth.none),
-              showCheck: true,
-              onTap: () => ctrl.toggleAuth(ApiAuth.none),
-            ),
-            PillChip(
-              label: 'API key',
-              selected: filters.auths.contains(ApiAuth.apiKey),
-              showCheck: true,
-              onTap: () => ctrl.toggleAuth(ApiAuth.apiKey),
-            ),
-            PillChip(
-              label: 'OAuth',
-              selected: filters.auths.contains(ApiAuth.oauth),
-              showCheck: true,
-              onTap: () => ctrl.toggleAuth(ApiAuth.oauth),
-            ),
-            PillChip(
-              label: 'HTTPS',
-              selected: filters.httpsOnly,
-              showCheck: true,
-              onTap: ctrl.toggleHttps,
-            ),
-            PillChip(
-              label: 'Saved',
-              selected: filters.savedOnly,
-              showCheck: true,
-              onTap: ctrl.toggleSaved,
-            ),
-            if (filters.hasChips)
-              PillChip(
-                label: 'Clear filters',
-                icon: Icons.close_rounded,
-                onTap: ctrl.clear,
-              ),
-          ],
-        ),
-        if (categories.isNotEmpty) ...<Widget>[
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: PillChip.runSpacing,
-            children: <Widget>[
-              for (final ExploreCategory cat in visibleCategories)
-                PillChip(
-                  label: cat.name,
-                  count: cat.total,
-                  selected: filters.category == cat.name,
-                  onTap: () => ctrl.toggleCategory(cat.name),
-                ),
-            ],
-          ),
-          if (categories.length > _ExploreScreenState._collapsedCategories)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                label: showAllCategories
-                    ? 'Show fewer'
-                    : 'Show all (${categories.length})',
-                compact: true,
-                type: AppButtonType.text,
-                padding: EdgeInsets.zero,
-                onPressed: onToggleShowAllCategories,
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _SpotlightCarousel extends ConsumerWidget {
-  const _SpotlightCarousel({required this.apis});
-
-  final List<ExploreApi> apis;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppColors c = context.colors;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Space.md,
-          children: <Widget>[
-            for (final ExploreApi api in apis)
-              Builder(
-                builder: (BuildContext context) {
-                  final ApiSample querySample = api.samples.firstWhere(
-                    (ApiSample s) => s.method == HttpMethod.query,
-                    orElse: () => api.samples.first,
-                  );
-                  return SizedBox(
-                    width: 248,
-                    child: AppCard(
-                      onTap: () => openAsRequest(
-                        context,
-                        ref,
-                        api,
-                        sample: querySample,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            spacing: Space.sm,
-                            children: <Widget>[
-                              MethodChip.auto(querySample.method),
-                              Expanded(
-                                child: Text(
-                                  api.category,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppType.monoLabel.copyWith(
-                                    color: c.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: Space.sm),
-                          Text(
-                            api.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.titleMedium.copyWith(
-                              color: c.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Expanded(
-                            child: Text(
-                              querySample.description.isNotEmpty
-                                  ? querySample.description
-                                  : api.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.bodySmall.copyWith(
-                                color: c.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: Space.sm),
-                          Text(
-                            'Try sample ->',
-                            style: AppType.label.copyWith(
-                              color: c.accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
+      child: Row(
+        spacing: Space.sm,
+        children: <Widget>[
+          PillChip(
+            label: 'HTTPS',
+            selected: filters.httpsOnly,
+            showCheck: true,
+            onTap: ctrl.toggleHttps,
+          ),
+          for (final ApiAuth auth in ApiAuth.values)
+            PillChip(
+              label: auth.filterLabel,
+              selected: filters.auths.contains(auth),
+              showCheck: true,
+              onTap: () => ctrl.toggleAuth(auth),
+            ),
+          MethodFilterChip(
+            selectedMethods: filters.effectiveMethods,
+            onTap: () async {
+              final Set<HttpMethod>? picked = await showMethodFilterSheet(
+                context,
+                selected: filters.effectiveMethods,
+              );
+              if (picked != null) ctrl.setMethods(picked);
+            },
+          ),
+          if (filters.hasChips)
+            PillChip(
+              label: 'Clear',
+              icon: Icons.close_rounded,
+              onTap: ctrl.clear,
+            ),
+        ],
       ),
     );
   }
@@ -733,9 +581,5 @@ void openAsRequest(
   ref
       .read(workspaceProvider.notifier)
       .openDraft(requestFrom(api, sample: sample));
-  final NavigatorState root = Navigator.of(context, rootNavigator: true);
-  while (root.canPop()) {
-    root.pop();
-  }
   context.push(Routes.workspace);
 }

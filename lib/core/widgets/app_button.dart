@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import 'cards.dart';
 import 'dashed_border.dart';
 
 /// Button emphasis variants aligned with Kuber plus PostPurush's `text`.
@@ -34,6 +35,7 @@ class AppButton extends StatelessWidget {
     this.filledIcon = false,
     this.iconTrails = false,
     this.width,
+    this.height,
     this.padding,
     this.isLoading = false,
     this.filled = false,
@@ -49,6 +51,7 @@ class AppButton extends StatelessWidget {
   final bool filledIcon;
   final bool iconTrails;
   final double? width;
+  final double? height;
   final EdgeInsetsGeometry? padding;
   final bool isLoading;
   final bool filled;
@@ -60,8 +63,10 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     final bool large = !compact;
-    final double h = large ? _large : _small;
+    final double h = height ?? (large ? _large : _small);
     final bool disabled = onPressed == null || isLoading;
+    final bool opacityDisable =
+        disabled && !isLoading && filledIcon && type == AppButtonType.primary;
 
     final Color zero = c.surface.withValues(alpha: 0);
     var (Color bg, Color fg, BorderSide side) = switch (type) {
@@ -92,7 +97,7 @@ class AppButton extends StatelessWidget {
       ),
     };
 
-    if (disabled && !isLoading) {
+    if (disabled && !isLoading && !opacityDisable) {
       final bool hollow =
           type == AppButtonType.outlined ||
           type == AppButtonType.dotted ||
@@ -199,7 +204,7 @@ class AppButton extends StatelessWidget {
             child: b,
           );
         }
-        return b;
+        return opacityDisable ? Opacity(opacity: 0.38, child: b) : b;
       },
     );
 
@@ -217,27 +222,60 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// Dashed outline "add row" button.
+/// Borderless full-width accent row that closes a group: "Add header",
+/// "Add parameter", "Add variable", "New folder".
 class AddRowButton extends StatelessWidget {
   const AddRowButton({
     required this.label,
     required this.onPressed,
     this.icon = Icons.add_rounded,
+    this.padding = const EdgeInsets.symmetric(horizontal: Space.lg),
     super.key,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData icon;
+  final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => AppButton(
-    label: label,
-    icon: icon,
-    onPressed: onPressed,
-    type: AppButtonType.dotted,
-    fullWidth: true,
-  );
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        enableFeedback: false,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        customBorder: const InsetRowBorder(
+          4,
+          BorderRadius.all(Radius.circular(16)),
+        ),
+        overlayColor: rowPressedLayer(c),
+        onTap: onPressed == null
+            ? null
+            : () {
+                AppHaptics.tick();
+                onPressed!();
+              },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: padding,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            spacing: Space.sm,
+            children: <Widget>[
+              Icon(icon, size: IconSpec.size, color: c.accent),
+              Text(
+                label,
+                style: AppType.titleMedium.copyWith(color: c.accent),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Full-width primary CTA for bottom bars and form pages.

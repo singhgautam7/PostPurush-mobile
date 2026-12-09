@@ -50,7 +50,8 @@ class AppCard extends StatelessWidget {
           ? body
           : InkWell(
               enableFeedback: false,
-              splashFactory: NoSplash.splashFactory,
+              overlayColor: rowPressedLayer(c),
+              borderRadius: BorderRadius.circular(radius),
               onTap: onTap,
               child: body,
             ),
@@ -264,7 +265,9 @@ class AppRow extends StatelessWidget {
         label: subtitle == null ? title : '$title, $subtitle',
         child: InkWell(
           enableFeedback: false,
-          splashFactory: NoSplash.splashFactory,
+          borderRadius: BorderRadius.circular(16),
+          customBorder: const InsetRowBorder(4, BorderRadius.all(Radius.circular(16))),
+          overlayColor: rowPressedLayer(c),
           onTap: onTap,
           onLongPress: onLongPress == null
               ? null
@@ -277,6 +280,49 @@ class AppRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kuber's shared pressed-layer highlight (`onSurface` at 10% opacity) paired
+/// with Material's [InkSparkle] ripple.
+WidgetStateProperty<Color?> rowPressedLayer(AppColors c) =>
+    WidgetStateProperty.resolveWith<Color?>(
+      (Set<WidgetState> s) => s.contains(WidgetState.pressed)
+          ? c.onSurface.withValues(alpha: 0.1)
+          : null,
+    );
+
+/// Clips a row's splash and pressed state layer 4dp inside its box with 16dp
+/// corners (matching Kuber's `_InsetBorder`) so splashes follow rounded groups.
+class InsetRowBorder extends ShapeBorder {
+  const InsetRowBorder(this.inset, this.radius);
+
+  final double inset;
+  final BorderRadius radius;
+
+  Path _path(Rect rect) =>
+      Path()..addRRect(radius.toRRect(rect.deflate(inset)));
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => InsetRowBorder(inset * t, radius * t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is InsetRowBorder && other.inset == inset && other.radius == radius;
+
+  @override
+  int get hashCode => Object.hash(inset, radius);
 }
 
 /// A figure on a label: `Requests 1,284`, `Success 94.2%`. Four across on the

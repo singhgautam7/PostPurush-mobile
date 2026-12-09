@@ -6,13 +6,12 @@ abstract final class Routes {
   // The four bottom navigation destinations.
   static const String home = '/home';
   static const String explore = '/explore';
-  static const String search = '/search';
+  static const String collections = '/collections';
   static const String more = '/more';
 
-  static const String editHomeWidgets = '/home/edit';
+  static const String search = '/search';
 
-  /// Collections directory (opened from Home "See all" or More tab).
-  static const String collections = '/collections';
+  static const String editHomeWidgets = '/home/edit';
 
   /// Request composer workspace (root navigator route).
   static const String workspace = '/workspace';
@@ -39,6 +38,7 @@ abstract final class Routes {
 
   static const String networkSpeed = '/network';
   static const String devTools = '/dev-tools';
+  static String devTool(String toolName) => '/dev-tools/$toolName';
   static const String data = '/settings/data';
 
   static const String settings = '/settings';

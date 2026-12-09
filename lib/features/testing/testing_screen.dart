@@ -150,69 +150,47 @@ class _TestingScreenState extends ConsumerState<TestingScreen> {
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppHeader(title: 'Testing', onBack: () => context.pop()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.xs,
-                Space.screen,
-                Space.md,
-              ),
-              child: SegmentedToggle<_Mode>(
-                options: const <(_Mode, String)>[
-                  (_Mode.assertions, 'Assertions'),
-                  (_Mode.load, 'Load'),
-                ],
-                selected: _mode,
-                onChanged: (_Mode value) => setState(() => _mode = value),
-              ),
-            ),
-            Expanded(
-              child: request == null
-                  ? const Delayed(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: Space.screen),
-                        child: RowGroup(children: <Widget>[SkeletonRow()]),
-                      ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.screen,
-                        0,
-                        Space.screen,
-                        Space.bottomSafe,
-                      ),
-                      children: <Widget>[
-                        _TargetCard(request: request, onTap: _pick),
-                        const SizedBox(height: Space.lg),
-                        // Assertions and Load occupy the same page below the
-                        // target, so the swap is a cross-fade.
-                        AppSwitcher(
-                          child: Column(
-                            key: ValueKey<String>(
-                              '${_mode.name}'
-                              '${_results == null ? '' : '-results'}'
-                              '${_load == null ? '' : '-load'}',
-                            ),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _mode == _Mode.assertions
-                                ? _assertionsBody(request, c)
-                                : _loadBody(request, c),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
+    return PageScaffold(
+      title: 'Testing',
+      above: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.screen,
+          0,
+          Space.screen,
+          Space.xs,
+        ),
+        child: SegmentedToggle<_Mode>(
+          options: const <(_Mode, String)>[
+            (_Mode.assertions, 'Assertions'),
+            (_Mode.load, 'Load'),
           ],
+          selected: _mode,
+          onChanged: (_Mode value) => setState(() => _mode = value),
         ),
       ),
-      backgroundColor: c.surface,
+      children: request == null
+          ? const <Widget>[
+              Delayed(child: RowGroup(children: <Widget>[SkeletonRow()])),
+            ]
+          : <Widget>[
+              _TargetCard(request: request, onTap: _pick),
+              const SizedBox(height: Space.lg),
+              // Assertions and Load occupy the same page below the target, so
+              // the swap is a cross-fade.
+              AppSwitcher(
+                child: Column(
+                  key: ValueKey<String>(
+                    '${_mode.name}'
+                    '${_results == null ? '' : '-results'}'
+                    '${_load == null ? '' : '-load'}',
+                  ),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _mode == _Mode.assertions
+                      ? _assertionsBody(request, c)
+                      : _loadBody(request, c),
+                ),
+              ),
+            ],
     );
   }
 

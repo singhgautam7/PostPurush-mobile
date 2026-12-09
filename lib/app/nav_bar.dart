@@ -16,11 +16,11 @@ class NavDestination {
   final String label;
 }
 
-/// The four bottom-nav destinations: Home, Explore, Search, More.
+/// The four bottom-nav destinations: Home, Explore, Folders, More.
 const List<NavDestination> kDestinations = <NavDestination>[
   NavDestination(Icons.home_outlined, 'Home'),
   NavDestination(Icons.explore_outlined, 'Explore'),
-  NavDestination(Icons.search_rounded, 'Search'),
+  NavDestination(Icons.folder_outlined, 'Folders'),
   NavDestination(Icons.tune_rounded, 'More'),
 ];
 

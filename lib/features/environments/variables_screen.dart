@@ -74,7 +74,6 @@ class _VariablesScreenState extends ConsumerState<VariablesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors c = context.colors;
     final List<Environment> all = ref.watch(environmentsProvider).value ??
         const <Environment>[];
     final Environment? env = all
@@ -102,95 +101,70 @@ class _VariablesScreenState extends ConsumerState<VariablesScreen> {
 
     final int usedIn = _usedIn(env, ref.watch(requestsProvider).value);
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AppHeader(
-                  title: env.name,
-                  subtitle: _savedAt == null
-                      ? env.summary
-                      : 'saved · ${Fmt.relative(_savedAt!)}',
-                  onBack: () => context.pop(),
-                  actions: <Widget>[
-                    AppIconButton(
-                      icon: Icons.edit_outlined,
-                      onPressed: () =>
-                          context.push(Routes.editEnvironment(env.id)),
-                      semanticLabel: 'Edit name, icon and colour',
-                    ),
-                    Builder(
-                      builder: (BuildContext anchor) => AppIconButton(
-                        icon: Icons.more_horiz_rounded,
-                        onPressed: () => _overflow(anchor, env),
-                        semanticLabel: 'More options',
-                      ),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: env.variables.isEmpty
-                      ? EmptyState(
-                          icon: Icons.data_object_rounded,
-                          title: 'No variables',
-                          message:
-                              'Add one, then use it anywhere as {{name}}: in a '
-                              'URL, a header, a body or the auth tab.',
-                          primaryLabel: 'Add variable',
-                          primaryIcon: Icons.add_rounded,
-                          onPrimary: () => _add(env),
-                          topPadding: 60,
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.screen,
-                            Space.md,
-                            Space.screen,
-                            Space.bottomSafe,
-                          ),
-                          children: <Widget>[
-                            SectionHeader(
-                              label: 'Variables · ${env.variables.length}',
-                              note: usedIn == 0
-                                  ? 'use as {{name}}'
-                                  : 'used in ${Fmt.count(usedIn, 'request')}',
-                            ),
-                            const SizedBox(height: Space.row),
-                            _ReorderableVariables(
-                              env: env,
-                              revealed: _revealed,
-                              onReveal: _reveal,
-                              onHide: _hide,
-                              onEdit: (KeyValueRow row) => _edit(env, row),
-                              onDelete: (KeyValueRow row) => _delete(env, row),
-                              onReorder: (int from, int to) {
-                                final List<KeyValueRow> next =
-                                    <KeyValueRow>[...env.variables];
-                                next.insert(to, next.removeAt(from));
-                                _write(env, next);
-                              },
-                            ),
-                            const SizedBox(height: Space.row),
-                            AppButton(
-                              label: 'Add variable',
-                              icon: Icons.add_rounded,
-                              type: AppButtonType.dotted,
-                              fullWidth: true,
-                              onPressed: () => _add(env),
-                            ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          ],
+    return PageScaffold(
+      title: env.name,
+      subtitle: _savedAt == null
+          ? env.summary
+          : 'saved · ${Fmt.relative(_savedAt!)}',
+      actions: <Widget>[
+        AppIconButton(
+          icon: Icons.edit_outlined,
+          onPressed: () => context.push(Routes.editEnvironment(env.id)),
+          semanticLabel: 'Edit name, icon and colour',
         ),
-      ),
-      backgroundColor: c.surface,
+        Builder(
+          builder: (BuildContext anchor) => AppIconButton(
+            icon: Icons.more_horiz_rounded,
+            onPressed: () => _overflow(anchor, env),
+            semanticLabel: 'More options',
+          ),
+        ),
+      ],
+      children: env.variables.isEmpty
+          ? <Widget>[
+              EmptyState(
+                icon: Icons.data_object_rounded,
+                title: 'No variables',
+                message:
+                    'Add one, then use it anywhere as {{name}}: in a '
+                    'URL, a header, a body or the auth tab.',
+                primaryLabel: 'Add variable',
+                primaryIcon: Icons.add_rounded,
+                onPrimary: () => _add(env),
+                topPadding: 60,
+              ),
+            ]
+          : <Widget>[
+              SectionHeader(
+                label: 'Variables · ${env.variables.length}',
+                note: usedIn == 0
+                    ? 'use as {{name}}'
+                    : 'used in ${Fmt.count(usedIn, 'request')}',
+              ),
+              const SizedBox(height: Space.row),
+              _ReorderableVariables(
+                env: env,
+                revealed: _revealed,
+                onReveal: _reveal,
+                onHide: _hide,
+                onEdit: (KeyValueRow row) => _edit(env, row),
+                onDelete: (KeyValueRow row) => _delete(env, row),
+                onReorder: (int from, int to) {
+                  final List<KeyValueRow> next =
+                      <KeyValueRow>[...env.variables];
+                  next.insert(to, next.removeAt(from));
+                  _write(env, next);
+                },
+              ),
+              const SizedBox(height: Space.row),
+              AppButton(
+                label: 'Add variable',
+                icon: Icons.add_rounded,
+                type: AppButtonType.dotted,
+                fullWidth: true,
+                onPressed: () => _add(env),
+              ),
+            ],
     );
   }
 

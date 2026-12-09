@@ -78,188 +78,160 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         const <Folder>[];
     final AnalyticsSummary? data = summary.value;
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppHeader(
-              title: 'Analytics',
-              onBack: () => context.pop(),
-              actions: <Widget>[
-                AppIconButton(
-                  icon: Icons.history_rounded,
-                  onPressed: () => context.push(Routes.history),
-                  semanticLabel: 'Open History',
-                ),
-              ],
-            ),
-            // The range control stays even when there is nothing to show, so
-            // the layout does not jump once there is.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.xs,
-                Space.screen,
-                Space.md,
-              ),
-              child: SegmentedToggle<TimeRange>(
-                options: <(TimeRange, String)>[
-                  for (final TimeRange r in TimeRange.values) (r, r.label),
-                ],
-                selected: range,
-                onChanged: (TimeRange r) =>
-                    ref.read(analyticsRangeProvider.notifier).set(r),
-              ),
-            ),
-            Expanded(
-              child: data == null
-                  ? const Delayed(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: Space.screen),
-                        child: RowGroup(
-                          children: <Widget>[SkeletonRow(), SkeletonRow()],
-                        ),
-                      ),
-                    )
-                  : data.total == 0
-                      ? EmptyState(
-                          icon: Icons.bar_chart_rounded,
-                          title: 'No request history yet',
-                          message:
-                              'Analytics are worked out from the requests you '
-                              'send, on this device.',
-                          primaryLabel: 'New request',
-                          primaryIcon: Icons.add_rounded,
-                          onPrimary: () {
-                            ref.read(workspaceProvider.notifier).openBlank();
-                            context.push(Routes.workspace);
-                          },
-                          topPadding: 40,
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.screen,
-                            0,
-                            Space.screen,
-                            Space.bottomSafe,
-                          ),
-                          children: <Widget>[
-                            Row(
-                              spacing: Space.row,
-                              children: <Widget>[
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Requests',
-                                    value: Fmt.thousands(data.total),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Success',
-                                    value: (data.successRate * 100)
-                                        .toStringAsFixed(1),
-                                    unit: '%',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.row),
-                            Row(
-                              spacing: Space.row,
-                              children: <Widget>[
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Avg time',
-                                    value: Fmt.thousands(data.avgMs),
-                                    unit: 'ms',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Errors',
-                                    value: (data.errorRate * 100)
-                                        .toStringAsFixed(1),
-                                    unit: '%',
-                                    tint: data.errorRate > 0 ? c.danger : null,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.section),
-                            StatusBreakdownCard(
-                              counts: data.bandCounts,
-                              total: data.total,
-                            ),
-                            const SizedBox(height: Space.row),
-                            ChartCard(
-                              title: 'Response time',
-                              unit: 'ms',
-                              legend: const <(String, bool)>[
-                                ('avg', false),
-                                ('P95', true),
-                              ],
-                              xLabels: data.bucketLabels,
-                              series: <ChartSeries>[
-                                ChartSeries(
-                                  values: data.p95Series,
-                                  colour: c.accent,
-                                  dashed: true,
-                                  strokeWidth: 2,
-                                ),
-                                ChartSeries(
-                                  values: data.avgSeries,
-                                  colour: c.primary,
-                                  dots: true,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.section),
-                            Row(
-                              children: <Widget>[
-                                const Expanded(
-                                  child: SectionHeader(label: 'Breakdown'),
-                                ),
-                                SizedBox(
-                                  width: 200,
-                                  child: SegmentedToggle<_By>(
-                                    options: const <(_By, String)>[
-                                      (_By.collection, 'Folder'),
-                                      (_By.endpoint, 'Endpoint'),
-                                    ],
-                                    selected: _by,
-                                    onChanged: (_By value) =>
-                                        setState(() => _by = value),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: Space.row),
-                            _Breakdown(
-                              rows: _by == _By.collection
-                                  ? data.byCollection(folders)
-                                  : data.byEndpoint,
-                            ),
-                            const SizedBox(height: Space.section),
-                            SectionHeader(
-                              label: 'Recent',
-                              trailing: AppButton(
-                                label: 'See all in History',
-                                compact: true,
-                                type: AppButtonType.text,
-                                onPressed: () => context.push(Routes.history),
-                              ),
-                            ),
-                            const SizedBox(height: Space.row),
-                            _Recent(),
-                          ],
-                        ),
-            ),
+    return PageScaffold(
+      title: 'Analytics',
+      actions: <Widget>[
+        AppIconButton(
+          icon: Icons.history_rounded,
+          onPressed: () => context.push(Routes.history),
+          semanticLabel: 'Open History',
+        ),
+      ],
+      above: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.screen,
+          0,
+          Space.screen,
+          Space.xs,
+        ),
+        child: SegmentedToggle<TimeRange>(
+          options: <(TimeRange, String)>[
+            for (final TimeRange r in TimeRange.values) (r, r.label),
           ],
+          selected: range,
+          onChanged: (TimeRange r) =>
+              ref.read(analyticsRangeProvider.notifier).set(r),
         ),
       ),
-      backgroundColor: c.surface,
+      children: data == null
+          ? const <Widget>[
+              Delayed(
+                child: RowGroup(
+                  children: <Widget>[SkeletonRow(), SkeletonRow()],
+                ),
+              ),
+            ]
+          : data.total == 0
+              ? <Widget>[
+                  EmptyState(
+                    icon: Icons.bar_chart_rounded,
+                    title: 'No request history yet',
+                    message:
+                        'Analytics are worked out from the requests you '
+                        'send, on this device.',
+                    primaryLabel: 'New request',
+                    primaryIcon: Icons.add_rounded,
+                    onPrimary: () {
+                      ref.read(workspaceProvider.notifier).openBlank();
+                      context.push(Routes.workspace);
+                    },
+                    topPadding: 40,
+                  ),
+                ]
+              : <Widget>[
+                  Row(
+                    spacing: Space.row,
+                    children: <Widget>[
+                      Expanded(
+                        child: StatCard(
+                          label: 'Requests',
+                          value: Fmt.thousands(data.total),
+                        ),
+                      ),
+                      Expanded(
+                        child: StatCard(
+                          label: 'Success',
+                          value: (data.successRate * 100).toStringAsFixed(1),
+                          unit: '%',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.row),
+                  Row(
+                    spacing: Space.row,
+                    children: <Widget>[
+                      Expanded(
+                        child: StatCard(
+                          label: 'Avg time',
+                          value: Fmt.thousands(data.avgMs),
+                          unit: 'ms',
+                        ),
+                      ),
+                      Expanded(
+                        child: StatCard(
+                          label: 'Errors',
+                          value: (data.errorRate * 100).toStringAsFixed(1),
+                          unit: '%',
+                          tint: data.errorRate > 0 ? c.danger : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.section),
+                  StatusBreakdownCard(
+                    counts: data.bandCounts,
+                    total: data.total,
+                  ),
+                  const SizedBox(height: Space.row),
+                  ChartCard(
+                    title: 'Response time',
+                    unit: 'ms',
+                    legend: const <(String, bool)>[
+                      ('avg', false),
+                      ('P95', true),
+                    ],
+                    xLabels: data.bucketLabels,
+                    series: <ChartSeries>[
+                      ChartSeries(
+                        values: data.p95Series,
+                        colour: c.accent,
+                        dashed: true,
+                        strokeWidth: 2,
+                      ),
+                      ChartSeries(
+                        values: data.avgSeries,
+                        colour: c.primary,
+                        dots: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.section),
+                  Row(
+                    children: <Widget>[
+                      const Expanded(child: SectionHeader(label: 'Breakdown')),
+                      SizedBox(
+                        width: 200,
+                        child: SegmentedToggle<_By>(
+                          options: const <(_By, String)>[
+                            (_By.collection, 'Folder'),
+                            (_By.endpoint, 'Endpoint'),
+                          ],
+                          selected: _by,
+                          onChanged: (_By value) => setState(() => _by = value),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.row),
+                  _Breakdown(
+                    rows: _by == _By.collection
+                        ? data.byCollection(folders)
+                        : data.byEndpoint,
+                  ),
+                  const SizedBox(height: Space.section),
+                  SectionHeader(
+                    label: 'Recent',
+                    trailing: AppButton(
+                      label: 'See all in History',
+                      compact: true,
+                      type: AppButtonType.text,
+                      onPressed: () => context.push(Routes.history),
+                    ),
+                  ),
+                  const SizedBox(height: Space.row),
+                  _Recent(),
+                ],
     );
   }
 }

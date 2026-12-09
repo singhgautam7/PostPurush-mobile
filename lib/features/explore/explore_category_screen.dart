@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/explore_api.dart';
+import '../../core/models/http_method.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_header.dart';
 import '../../core/widgets/chips.dart';
+import '../../core/widgets/method_filter_sheet.dart';
 import '../../core/widgets/states.dart';
 import 'explore_repository.dart';
 import 'explore_screen.dart';
@@ -54,34 +56,34 @@ class _ExploreCategoryScreenState extends ConsumerState<ExploreCategoryScreen> {
             spacing: Space.sm,
             children: <Widget>[
               PillChip(
-                label: 'QUERY',
-                selected: filters.queryMethodOnly,
-                showCheck: true,
-                onTap: () => ref
-                    .read(exploreFiltersProvider.notifier)
-                    .toggleQueryMethod(),
-              ),
-              PillChip(
-                label: 'Write',
-                selected: filters.writesOnly,
-                showCheck: true,
-                onTap: () =>
-                    ref.read(exploreFiltersProvider.notifier).toggleWrites(),
-              ),
-              PillChip(
                 label: 'HTTPS',
                 selected: filters.httpsOnly,
                 showCheck: true,
                 onTap: () =>
                     ref.read(exploreFiltersProvider.notifier).toggleHttps(),
               ),
-              PillChip(
-                label: 'No auth',
-                selected: filters.auths.contains(ApiAuth.none),
-                showCheck: true,
-                onTap: () => ref
-                    .read(exploreFiltersProvider.notifier)
-                    .toggleAuth(ApiAuth.none),
+              for (final ApiAuth auth in ApiAuth.values)
+                PillChip(
+                  label: auth.filterLabel,
+                  selected: filters.auths.contains(auth),
+                  showCheck: true,
+                  onTap: () => ref
+                      .read(exploreFiltersProvider.notifier)
+                      .toggleAuth(auth),
+                ),
+              MethodFilterChip(
+                selectedMethods: filters.effectiveMethods,
+                onTap: () async {
+                  final Set<HttpMethod>? picked = await showMethodFilterSheet(
+                    context,
+                    selected: filters.effectiveMethods,
+                  );
+                  if (picked != null) {
+                    ref
+                        .read(exploreFiltersProvider.notifier)
+                        .setMethods(picked);
+                  }
+                },
               ),
               if (filters.hasChips)
                 PillChip(

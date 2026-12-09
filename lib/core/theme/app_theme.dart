@@ -79,7 +79,9 @@ abstract final class AppTheme {
       canvasColor: c.surface,
       textTheme: text,
       fontFamily: AppType.sans,
-      splashFactory: NoSplash.splashFactory,
+      splashFactory: InkSparkle.splashFactory,
+      splashColor: c.onSurface.withValues(alpha: 0.1),
+      highlightColor: c.onSurface.withValues(alpha: 0.1),
       // No tap sound anywhere. Every control the app draws is an Ink widget
       // with `enableFeedback: false`; these cover the Material widgets that
       // read the feedback setting off the theme instead, so a dialog button

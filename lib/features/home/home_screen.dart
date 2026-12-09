@@ -112,7 +112,11 @@ class HomeScreen extends ConsumerWidget {
                   ],
                 );
                 if (!context.mounted || choice == null) return;
-                unawaited(context.push<void>(choice));
+                if (choice == Routes.collections) {
+                  context.go(Routes.collections);
+                } else {
+                  unawaited(context.push<void>(choice));
+                }
               },
             ),
           ),
@@ -129,14 +133,13 @@ class HomeScreen extends ConsumerWidget {
           HeaderPage.gap(),
           const SizedBox(height: Space.sm),
           ...widgets,
-          Center(
-            child: AppButton(
-              label: 'Customize widgets',
-              compact: true,
-              icon: Icons.dashboard_customize_outlined,
-              type: AppButtonType.text,
-              onPressed: () => context.push(Routes.editHomeWidgets),
-            ),
+          AppButton(
+            label: 'Customize widgets',
+            compact: true,
+            icon: Icons.tune_rounded,
+            type: AppButtonType.dotted,
+            fullWidth: true,
+            onPressed: () => context.push(Routes.editHomeWidgets),
           ),
         ],
       ),

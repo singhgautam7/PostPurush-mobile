@@ -73,88 +73,74 @@ final Provider<List<ExploreCategory>> exploreCategoriesProvider =
 class ExploreFilters {
   const ExploreFilters({
     this.httpsOnly = false,
-    this.readyOnly = false,
-    this.queryMethodOnly = false,
-    this.writesOnly = false,
-    this.savedOnly = false,
     this.auths = const <ApiAuth>{},
+    this.methods = const <HttpMethod>{},
     this.category,
     this.query = '',
   });
 
   final bool httpsOnly;
-  final bool readyOnly;
-  final bool queryMethodOnly;
-  final bool writesOnly;
-  final bool savedOnly;
   final Set<ApiAuth> auths;
+
+  /// Selected HTTP methods. An empty set or full set means all methods are
+  /// selected (default state).
+  final Set<HttpMethod> methods;
   final String? category;
   final String query;
 
+  bool get hasMethodFilter =>
+      methods.isNotEmpty && methods.length < HttpMethod.values.length;
+
+  Set<HttpMethod> get effectiveMethods => hasMethodFilter
+      ? methods
+      : Set<HttpMethod>.from(HttpMethod.values);
+
   bool get hasChips =>
       httpsOnly ||
-      readyOnly ||
-      queryMethodOnly ||
-      writesOnly ||
-      savedOnly ||
       auths.isNotEmpty ||
+      hasMethodFilter ||
       category != null;
 
   bool get any => hasChips || query.isNotEmpty;
 
   ExploreFilters copyWith({
     bool? httpsOnly,
-    bool? readyOnly,
-    bool? queryMethodOnly,
-    bool? writesOnly,
-    bool? savedOnly,
     Set<ApiAuth>? auths,
+    Set<HttpMethod>? methods,
     String? category,
     bool clearCategory = false,
     String? query,
   }) => ExploreFilters(
     httpsOnly: httpsOnly ?? this.httpsOnly,
-    readyOnly: readyOnly ?? this.readyOnly,
-    queryMethodOnly: queryMethodOnly ?? this.queryMethodOnly,
-    writesOnly: writesOnly ?? this.writesOnly,
-    savedOnly: savedOnly ?? this.savedOnly,
     auths: auths ?? this.auths,
+    methods: methods ?? this.methods,
     category: clearCategory ? null : (category ?? this.category),
     query: query ?? this.query,
   );
 
   bool accepts(ExploreApi api, {Set<String> savedUrls = const <String>{}}) {
     if (category != null && api.category != category) return false;
-    if (readyOnly && (api.auth != ApiAuth.none || !api.https)) return false;
     if (httpsOnly && !api.https) return false;
     if (auths.isNotEmpty && !auths.contains(api.auth)) return false;
-    if (queryMethodOnly &&
-        !api.samples.any((ApiSample s) => s.method == HttpMethod.query)) {
-      return false;
-    }
-    if (writesOnly && !api.hasWrites) return false;
-    if (savedOnly && !savedUrls.contains(requestFrom(api).url)) {
-      return false;
+    if (hasMethodFilter) {
+      final Iterable<HttpMethod> apiMethods = api.samples.isEmpty
+          ? const <HttpMethod>[HttpMethod.get]
+          : api.samples.map((ApiSample s) => s.method);
+      if (!apiMethods.any(methods.contains)) return false;
     }
     return api.matches(query);
   }
 
   ExploreFilters without({
     bool? https,
-    bool? ready,
-    bool? queryMethod,
-    bool? writes,
-    bool? saved,
     ApiAuth? auth,
+    bool dropMethods = false,
     bool dropCategory = false,
     bool query = false,
   }) => ExploreFilters(
     httpsOnly: https == true ? false : httpsOnly,
-    readyOnly: ready == true ? false : readyOnly,
-    queryMethodOnly: queryMethod == true ? false : queryMethodOnly,
-    writesOnly: writes == true ? false : writesOnly,
-    savedOnly: saved == true ? false : savedOnly,
     auths: auth == null ? auths : (<ApiAuth>{...auths}..remove(auth)),
+    methods: dropMethods ? const <HttpMethod>{} : methods,
     category: dropCategory ? null : category,
     query: query ? '' : this.query,
   );
@@ -166,19 +152,17 @@ class ExploreFiltersController extends Notifier<ExploreFilters> {
 
   void toggleHttps() => state = state.copyWith(httpsOnly: !state.httpsOnly);
 
-  void toggleReady() => state = state.copyWith(readyOnly: !state.readyOnly);
-
-  void toggleQueryMethod() =>
-      state = state.copyWith(queryMethodOnly: !state.queryMethodOnly);
-
-  void toggleWrites() => state = state.copyWith(writesOnly: !state.writesOnly);
-
-  void toggleSaved() => state = state.copyWith(savedOnly: !state.savedOnly);
-
   void toggleAuth(ApiAuth auth) {
     final Set<ApiAuth> next = <ApiAuth>{...state.auths};
     next.contains(auth) ? next.remove(auth) : next.add(auth);
     state = state.copyWith(auths: next);
+  }
+
+  void setMethods(Set<HttpMethod> picked) {
+    final Set<HttpMethod> normalized = picked.length >= HttpMethod.values.length
+        ? const <HttpMethod>{}
+        : Set<HttpMethod>.unmodifiable(picked);
+    state = state.copyWith(methods: normalized);
   }
 
   void toggleCategory(String name) {

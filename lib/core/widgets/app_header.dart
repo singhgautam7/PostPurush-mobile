@@ -1334,19 +1334,17 @@ class PageScaffold extends StatelessWidget {
               ...children,
             ],
           )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        : ListView(
+            padding: EdgeInsets.fromLTRB(0, 0, 0, listBottom),
             children: <Widget>[
               HeaderPage.gap(),
+              const SizedBox(height: Space.xs),
               above!,
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    Space.screen,
-                    Space.md,
-                    Space.screen,
-                    listBottom,
-                  ),
+              const SizedBox(height: Space.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: children,
                 ),
               ),
@@ -1362,7 +1360,6 @@ class PageScaffold extends StatelessWidget {
             child: Stack(
               children: <Widget>[
                 HeaderPage(
-                  floating: above == null,
                   header: AppHeader(
                     title: title,
                     subtitle: subtitle,

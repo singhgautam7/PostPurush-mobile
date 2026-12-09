@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postpurush/app/nav_bar.dart';
 import 'package:postpurush/app/nav_shell.dart';
 import 'package:postpurush/core/models/api_request.dart';
 import 'package:postpurush/core/models/environment.dart';
@@ -17,14 +18,22 @@ import 'package:postpurush/core/providers.dart';
 import 'package:postpurush/core/theme/app_theme.dart';
 import 'package:postpurush/core/theme/palette.dart';
 import 'package:postpurush/core/util/platform_surfaces.dart';
+import 'package:postpurush/core/widgets/app_button.dart';
 import 'package:postpurush/core/widgets/app_header.dart';
+import 'package:postpurush/core/widgets/code_view.dart';
+import 'package:postpurush/core/widgets/dashed_border.dart';
 import 'package:postpurush/core/widgets/fields.dart';
+import 'package:postpurush/core/widgets/key_value_editor.dart';
+import 'package:postpurush/core/widgets/method_filter_sheet.dart';
 import 'package:postpurush/features/api_docs/doc_view_screen.dart';
+import 'package:postpurush/features/collections/collections_screen.dart';
 import 'package:postpurush/features/dev_tools/crypto_hash.dart';
-import 'package:postpurush/features/dev_tools/dev_tools_logic.dart';
+import 'package:postpurush/features/dev_tools/dev_tools_logic.dart'
+    hide DiffLine;
 import 'package:postpurush/features/dev_tools/dev_tools_screen.dart';
 import 'package:postpurush/features/explore/explore_repository.dart';
 import 'package:postpurush/features/explore/explore_screen.dart';
+import 'package:postpurush/features/history/history_screen.dart';
 import 'package:postpurush/features/history/response_diff_sheet.dart';
 import 'package:postpurush/features/home/home_screen.dart';
 import 'package:postpurush/features/home/home_widgets_config.dart';
@@ -34,7 +43,9 @@ import 'package:postpurush/features/settings/backup_service.dart';
 import 'package:postpurush/features/settings/settings_controller.dart';
 import 'package:postpurush/features/settings/widgets/floating_header_sheet.dart';
 import 'package:postpurush/features/settings/widgets/text_size_sheet.dart';
+import 'package:postpurush/features/workspace/response_dock.dart';
 import 'package:postpurush/features/workspace/workspace_controller.dart';
+import 'package:postpurush/features/workspace/workspace_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -59,7 +70,9 @@ void main() {
         expect(entry.value, greaterThanOrEqualTo(6), reason: entry.key);
       }
 
-      const ExploreFilters queryOnly = ExploreFilters(queryMethodOnly: true);
+      const ExploreFilters queryOnly = ExploreFilters(
+        methods: <HttpMethod>{HttpMethod.query},
+      );
       final List<ExploreApi> queryApis = apis.where(queryOnly.accepts).toList();
       expect(queryApis.length, greaterThanOrEqualTo(5));
       for (final ExploreApi api in queryApis) {
@@ -68,6 +81,7 @@ void main() {
           isTrue,
         );
       }
+      expect(const ExploreFilters().effectiveMethods.length, HttpMethod.values.length);
     });
   });
 
@@ -408,7 +422,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Folders & Requests'), findsOneWidget);
+      expect(find.text('Folders & Requests'), findsNothing);
+      expect(find.text('Environments'), findsOneWidget);
       expect(find.text('Dev tools'), findsOneWidget);
       expect(find.text('Network & Speed'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -444,7 +459,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('DevToolsScreen Regex & HTTP status tab renders cleanly at 360dp 1.30x', (
+    testWidgets('DevToolsScreen regex detail tool renders cleanly at 360dp 1.30x', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -462,11 +477,33 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('HTTP STATUS REFERENCE'), findsOneWidget);
+      expect(find.text('Regex Tester'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ExploreScreen renders QUERY & Show all text button cleanly at 360dp 1.30x', (
+    testWidgets('DevToolsScreen JWT uses syntax-colored CodeBlock cleanly at 360dp 1.30x', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 760),
+              textScaler: TextScaler.linear(1.30),
+            ),
+            child: MaterialApp(
+              theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+              home: const DevToolsScreen(initialTool: DevTool.jwt),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CodeBlock), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ExploreScreen renders single-row filter + HTTP Method chip cleanly at 360dp 1.30x', (
       WidgetTester tester,
     ) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -504,8 +541,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('QUERY'), findsWidgets);
-      expect(find.textContaining('Show all ('), findsOneWidget);
+      expect(find.text('HTTPS'), findsOneWidget);
+      expect(find.text('No auth'), findsOneWidget);
+      expect(find.text('HTTP Method'), findsOneWidget);
+      expect(find.textContaining('public APIs offline'), findsNothing);
+      expect(find.textContaining('HTTP QUERY'), findsNothing);
+      expect(find.textContaining('Show all ('), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -705,10 +746,191 @@ void main() {
       expect(find.text('Page 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('Bottom nav uses Folders instead of Search and supports all it-tools helpers', () {
+      expect(
+        kDestinations.map((NavDestination d) => d.label).toList(),
+        <String>['Home', 'Explore', 'Folders', 'More'],
+      );
+      final ParsedUrlInfo url = DevToolsLogic.parseUrl(
+        'https://api.example.com:8443/v2/items?a=1&b=two#top',
+      );
+      expect(url.valid, isTrue);
+      expect(url.host, 'api.example.com');
+      expect(url.port, '8443');
+      expect(url.queryParams, <(String, String)>[('a', '1'), ('b', 'two')]);
+
+      final JsonFormatResult csv = DevToolsLogic.jsonToCsv('[{"k":"v","n":1}]');
+      expect(csv.valid, isTrue);
+      expect(csv.output, 'k,n\nv,1');
+
+      final CidrInfo cidr = DevToolsLogic.parseCidr('192.168.1.42/24');
+      expect(cidr.valid, isTrue);
+      expect(cidr.networkAddress, '192.168.1.0');
+      expect(cidr.broadcastAddress, '192.168.1.255');
+      expect(cidr.usableHosts, 254);
+
+      final ColorConversionResult col = DevToolsLogic.parseColor('#3B82F6');
+      expect(col.valid, isTrue);
+      expect(col.rgb, 'rgb(59, 130, 246)');
+      expect(DevToolsLogic.generateUlid().length, 26);
+    });
+
+    testWidgets('CollectionsScreen shows empty saved message below Open strip and dual bottom actions', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final WorkspaceTab draft = WorkspaceTab(draft: ApiRequest.blank('t1'));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            prefsProvider.overrideWithValue(prefs),
+            foldersProvider.overrideWith(
+              (Ref _) => Stream<List<Folder>>.value(const <Folder>[]),
+            ),
+            requestsProvider.overrideWith(
+              (Ref _) => Stream<List<ApiRequest>>.value(const <ApiRequest>[]),
+            ),
+            workspaceProvider.overrideWith(() => _PresetWorkspaceController(<WorkspaceTab>[draft])),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(360, 760)),
+            child: MaterialApp(
+              theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+              home: const CollectionsScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No folders or requests saved yet'), findsOneWidget);
+      expect(find.text('Add request'), findsOneWidget);
+      expect(find.byIcon(Icons.create_new_folder_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.content_paste_rounded), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('HistoryScreen supports long-press selection mode and HTTP method sheet', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final HistoryEntry e1 = HistoryEntry(
+        id: 'h1',
+        sentAt: DateTime(2026, 12, 9, 10),
+        method: HttpMethod.get,
+        host: 'swapi.dev',
+        path: '/api/people/1',
+        status: 200,
+        reasonPhrase: 'OK',
+        durationMs: 120,
+        sizeBytes: 512,
+        requestSnapshot: ApiRequest.blank('r1').copyWith(
+          url: 'https://swapi.dev/api/people/1',
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            prefsProvider.overrideWithValue(prefs),
+            historyProvider.overrideWith(
+              (Ref _) => Stream<List<HistoryEntry>>.value(<HistoryEntry>[e1]),
+            ),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(360, 760)),
+            child: MaterialApp(
+              theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+              home: const HistoryScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MethodFilterChip), findsOneWidget);
+      expect(find.text('HTTP Method'), findsOneWidget);
+      await tester.longPress(find.byType(HistoryRow));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsWidgets);
+      expect(find.text('Delete'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cancel selection'));
+      await tester.pumpAndSettle();
+      expect(find.text('History'), findsOneWidget);
+
+      await tester.tap(find.text('HTTP Method'));
+      await tester.pumpAndSettle();
+      expect(find.text('All 10 selected'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('WorkspaceScreen omits quick-action chips, ResponseDock gives clearance, AddRowButton is borderless', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final WorkspaceTab draft = WorkspaceTab(draft: ApiRequest.blank('t1'));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            prefsProvider.overrideWithValue(prefs),
+            environmentsProvider.overrideWith(
+              (Ref _) => Stream<List<Environment>>.value(const <Environment>[]),
+            ),
+            activeEnvironmentIdProvider.overrideWith(
+              (Ref _) => Stream<String?>.value(null),
+            ),
+            workspaceProvider.overrideWith(
+              () => _PresetWorkspaceController(<WorkspaceTab>[draft]),
+            ),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(360, 760)),
+            child: MaterialApp(
+              theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+              home: const WorkspaceScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('From Explore'), findsNothing);
+      expect(find.text('Recent'), findsNothing);
+      expect(find.byType(KeyValueEditor), findsOneWidget);
+
+      // Only the outer dashed container in KeyValueEditor should use DashedBorderPainter;
+      // AddRowButton inside it must be borderless.
+      final Finder addRowBtn = find.byType(AddRowButton);
+      expect(addRowBtn, findsOneWidget);
+      expect(
+        find.descendant(
+          of: addRowBtn,
+          matching: find.byWidgetPredicate(
+            (Widget w) => w is CustomPaint && w.foregroundPainter is DashedBorderPainter,
+          ),
+        ),
+        findsNothing,
+      );
+
+      final Rect dockRect = tester.getRect(find.byType(ResponseDock));
+      final Rect sendRect = tester.getRect(find.widgetWithText(AppButton, 'Send'));
+      expect(sendRect.height, lessThanOrEqualTo(49));
+      expect(sendRect.top - dockRect.top, greaterThanOrEqualTo(6));
+      expect(dockRect.bottom - sendRect.bottom, greaterThanOrEqualTo(6));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 
 class _StubWorkspaceController extends WorkspaceController {
   @override
   WorkspaceState build() => const WorkspaceState(restored: true);
+}
+
+class _PresetWorkspaceController extends WorkspaceController {
+  _PresetWorkspaceController(this._initial);
+  final List<WorkspaceTab> _initial;
+
+  @override
+  WorkspaceState build() => WorkspaceState(tabs: _initial, restored: true);
 }
