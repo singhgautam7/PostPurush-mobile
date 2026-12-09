@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/api_request.dart';
 import '../../core/models/api_response.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
@@ -52,7 +53,12 @@ class ResponseDock extends StatelessWidget {
 
     return Container(
       constraints: const BoxConstraints(minHeight: 64),
-      padding: const EdgeInsets.only(left: Space.screen, right: Space.sm),
+      padding: const EdgeInsets.fromLTRB(
+        Space.screen,
+        Space.sm,
+        Space.sm,
+        Space.sm,
+      ),
       decoration: BoxDecoration(
         color: c.surfaceContainer,
         borderRadius: Radii.dockR,
@@ -60,9 +66,6 @@ class ResponseDock extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
-        // Centred: the stack only ever holds the row and a pinned hairline, so
-        // without this the row sat at the top of the dock's 64dp and the
-        // status line and Send button read as missing their top padding.
         alignment: Alignment.center,
         children: <Widget>[
           if (tab.sending)
@@ -84,6 +87,7 @@ class ResponseDock extends StatelessWidget {
                 AppButton(
                   label: 'Cancel',
                   icon: Icons.close_rounded,
+                  height: 48,
                   type: AppButtonType.secondary,
                   onPressed: onCancel,
                 )
@@ -91,7 +95,7 @@ class ResponseDock extends StatelessWidget {
                 AppButton(
                   label: 'Send',
                   icon: Icons.send_rounded,
-                  filledIcon: true,
+                  height: 48,
                   onPressed: canSend ? onSend : null,
                 ),
             ],
@@ -270,44 +274,47 @@ class _ResultLine extends StatelessWidget {
       response.statusCode,
       arrived: response.arrived,
     );
-    return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
-      enableFeedback: false,
-      onTap: onExpand,
-      child: Row(
-        spacing: Space.sm,
-        children: <Widget>[
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          Flexible(
-            child: Text(
-              response.statusLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.monoTabular.copyWith(
-                color: text,
-                fontWeight: FontWeight.w600,
-              ),
+    return Pressable(
+      kind: PressKind.row,
+      child: InkWell(
+        enableFeedback: false,
+        splashFactory: NoSplash.splashFactory,
+        onTap: onExpand,
+        child: Row(
+          spacing: Space.sm,
+          children: <Widget>[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
             ),
-          ),
-          Flexible(
-            // Scaled down rather than ellipsised: the line is two short
-            // numbers, and cutting it left "2.4…" where the unit belongs.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+            Flexible(
               child: Text(
-                '${Fmt.duration(response.durationMs)} · '
-                '${Fmt.bytes(response.sizeBytes)}',
+                response.statusLabel,
                 maxLines: 1,
-                style: AppType.monoLabel.copyWith(color: c.onSurfaceVariant),
+                overflow: TextOverflow.ellipsis,
+                style: AppType.monoTabular.copyWith(
+                  color: text,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
+            Flexible(
+              // Scaled down rather than ellipsised: the line is two short
+              // numbers, and cutting it left "2.4…" where the unit belongs.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${Fmt.duration(response.durationMs)} · '
+                  '${Fmt.bytes(response.sizeBytes)}',
+                  maxLines: 1,
+                  style: AppType.monoLabel.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -378,30 +385,11 @@ class _FailureDock extends StatelessWidget {
               ],
             ),
           ),
-          Semantics(
-            button: true,
+          AppButton(
             label: 'Retry',
-            child: Material(
-              color: c.danger,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                // The Android click sound belongs to the system, not to a tool.
-                enableFeedback: false,
-                onTap: onRetry,
-                child: Container(
-                  height: 48,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Text(
-                    'Retry',
-                    style: AppType.titleMedium.copyWith(
-                      color: const Color(0xFFFFFFFF),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            compact: true,
+            type: AppButtonType.danger,
+            onPressed: onRetry,
           ),
         ],
       ),

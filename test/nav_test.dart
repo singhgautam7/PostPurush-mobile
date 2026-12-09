@@ -41,7 +41,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Explore'), findsOneWidget);
-      expect(find.text('Collections'), findsNothing);
+      expect(find.text('Home'), findsNothing);
       expect(find.text('Search'), findsNothing);
       expect(find.text('More'), findsNothing);
       // Every destination keeps its glyph, labelled or not.
@@ -62,7 +62,7 @@ void main() {
           .getSize(
             find.ancestor(
               of: find.byIcon(kDestinations[0].icon),
-              matching: find.byType(AnimatedContainer),
+              matching: find.byType(InkWell),
             ),
           )
           .width;
@@ -70,7 +70,7 @@ void main() {
           .getSize(
             find.ancestor(
               of: find.byIcon(kDestinations[2].icon),
-              matching: find.byType(AnimatedContainer),
+              matching: find.byType(InkWell),
             ),
           )
           .width;

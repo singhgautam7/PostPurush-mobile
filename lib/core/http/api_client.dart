@@ -15,6 +15,8 @@ class SendOptions {
     this.followRedirects = true,
     this.verifySsl = true,
     this.defaultHeaders = const <String, String>{},
+    this.proxyHost,
+    this.proxyPort,
   });
 
   final Duration timeout;
@@ -25,6 +27,17 @@ class SendOptions {
 
   /// Added to every request, unless the request sets the same name itself.
   final Map<String, String> defaultHeaders;
+
+  /// Optional per-app HTTP proxy host and port. Null / empty disables proxy.
+  final String? proxyHost;
+  final int? proxyPort;
+
+  bool get hasProxy =>
+      proxyHost != null &&
+      proxyHost!.trim().isNotEmpty &&
+      proxyPort != null &&
+      proxyPort! > 0 &&
+      proxyPort! <= 65535;
 }
 
 /// The send engine.
@@ -48,7 +61,10 @@ class ApiClient {
   SendOptions _options = const SendOptions();
 
   void configure(SendOptions options) {
-    final bool sslChanged = _options.verifySsl != options.verifySsl;
+    final bool adapterChanged =
+        _options.verifySsl != options.verifySsl ||
+        _options.proxyHost != options.proxyHost ||
+        _options.proxyPort != options.proxyPort;
     _options = options;
     _dio.options
       ..connectTimeout = options.timeout
@@ -56,10 +72,20 @@ class ApiClient {
       ..receiveTimeout = options.timeout
       ..followRedirects = options.followRedirects
       ..maxRedirects = options.followRedirects ? 5 : 1;
-    if (sslChanged) _applySsl(verify: options.verifySsl);
+    if (adapterChanged) {
+      _applyAdapter(
+        verify: options.verifySsl,
+        proxyHost: options.hasProxy ? options.proxyHost!.trim() : null,
+        proxyPort: options.hasProxy ? options.proxyPort : null,
+      );
+    }
   }
 
-  void _applySsl({required bool verify}) {
+  void _applyAdapter({
+    required bool verify,
+    String? proxyHost,
+    int? proxyPort,
+  }) {
     _dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final HttpClient client = HttpClient();
@@ -68,6 +94,9 @@ class ApiClient {
           // words that it is for self-signed local servers.
           client.badCertificateCallback =
               (X509Certificate _, String _, int _) => true;
+        }
+        if (proxyHost != null && proxyPort != null) {
+          client.findProxy = (Uri _) => 'PROXY $proxyHost:$proxyPort';
         }
         return client;
       },

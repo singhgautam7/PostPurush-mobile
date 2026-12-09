@@ -1,130 +1,118 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/models/explore_api.dart';
+import '../../core/models/http_method.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/app_header.dart';
-import '../../core/widgets/cards.dart';
 import '../../core/widgets/chips.dart';
+import '../../core/widgets/method_filter_sheet.dart';
 import '../../core/widgets/states.dart';
 import 'explore_repository.dart';
 import 'explore_screen.dart';
 
-/// Board 3.2. The same filters as the browse list, with the count in the
-/// subtitle, so the two never disagree about what is showing.
-class ExploreCategoryScreen extends ConsumerWidget {
+class ExploreCategoryScreen extends ConsumerStatefulWidget {
   const ExploreCategoryScreen({required this.category, super.key});
 
   final String category;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<ExploreApi> all =
-        ref.watch(exploreApisProvider).value ?? const <ExploreApi>[];
-    final ExploreFilters filters = ref.watch(exploreFiltersProvider);
-    final List<ExploreApi> inCategory = <ExploreApi>[
-      for (final ExploreApi api in all)
-        if (api.category == category) api,
-    ];
-    final List<ExploreApi> matching = <ExploreApi>[
-      for (final ExploreApi api in inCategory)
-        if (filters.accepts(api)) api,
-    ];
-
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppHeader(
-              title: category,
-              subtitle: filters.any
-                  ? '${matching.length} of ${inCategory.length} match filters'
-                  : '${inCategory.length} '
-                        '${inCategory.length == 1 ? 'API' : 'APIs'}',
-              onBack: () => context.pop(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.xs,
-                Space.screen,
-                Space.md,
-              ),
-              child: _CategoryFilters(),
-            ),
-            Expanded(
-              child: matching.isEmpty
-                  ? EmptyState(
-                      icon: Icons.filter_alt_off_rounded,
-                      title: 'Nothing here',
-                      message:
-                          'No API in $category matches the filters you have on.',
-                      primaryLabel: 'Clear filters',
-                      primaryIcon: Icons.close_rounded,
-                      onPrimary: () =>
-                          ref.read(exploreFiltersProvider.notifier).clear(),
-                      topPadding: 40,
-                    )
-                  : CustomScrollView(
-                      slivers: <Widget>[
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.screen,
-                          ),
-                          sliver: SliverRowGroup(
-                            itemCount: matching.length,
-                            itemBuilder: (BuildContext context, int i) =>
-                                ApiRow(api: matching[i]),
-                          ),
-                        ),
-                        const SliverToBoxAdapter(
-                          child: SizedBox(height: Space.bottomSafe),
-                        ),
-                      ],
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  ConsumerState<ExploreCategoryScreen> createState() =>
+      _ExploreCategoryScreenState();
 }
 
-class _CategoryFilters extends ConsumerWidget {
+class _ExploreCategoryScreenState extends ConsumerState<ExploreCategoryScreen> {
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final List<ExploreApi> all =
+        ref.watch(exploreApisProvider).value ?? const <ExploreApi>[];
+    final List<ExploreApi> inCategory = <ExploreApi>[
+      for (final ExploreApi a in all)
+        if (a.category == widget.category) a,
+    ];
     final ExploreFilters filters = ref.watch(exploreFiltersProvider);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: Space.sm,
-        children: <Widget>[
-          PillChip(
-            label: 'HTTPS',
-            selected: filters.httpsOnly,
-            showCheck: true,
-            onTap: () =>
-                ref.read(exploreFiltersProvider.notifier).toggleHttps(),
+    final Set<String> savedUrls = ref.watch(savedRequestUrlsProvider);
+    final List<ExploreApi> apis = <ExploreApi>[
+      for (final ExploreApi api in inCategory)
+        if (filters.without(dropCategory: true).accepts(api, savedUrls: savedUrls))
+          api,
+    ];
+
+    return PageScaffold(
+      title: widget.category,
+      subtitle: filters.without(dropCategory: true).any
+          ? '${apis.length} of ${inCategory.length}'
+          : '${inCategory.length} public APIs',
+      above: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.screen,
+          0,
+          Space.screen,
+          Space.sm,
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: Space.sm,
+            children: <Widget>[
+              PillChip(
+                label: 'HTTPS',
+                selected: filters.httpsOnly,
+                showCheck: true,
+                onTap: () =>
+                    ref.read(exploreFiltersProvider.notifier).toggleHttps(),
+              ),
+              for (final ApiAuth auth in ApiAuth.values)
+                PillChip(
+                  label: auth.filterLabel,
+                  selected: filters.auths.contains(auth),
+                  showCheck: true,
+                  onTap: () => ref
+                      .read(exploreFiltersProvider.notifier)
+                      .toggleAuth(auth),
+                ),
+              MethodFilterChip(
+                selectedMethods: filters.effectiveMethods,
+                onTap: () async {
+                  final Set<HttpMethod>? picked = await showMethodFilterSheet(
+                    context,
+                    selected: filters.effectiveMethods,
+                  );
+                  if (picked != null) {
+                    ref
+                        .read(exploreFiltersProvider.notifier)
+                        .setMethods(picked);
+                  }
+                },
+              ),
+              if (filters.hasChips)
+                PillChip(
+                  label: 'Clear',
+                  icon: Icons.close_rounded,
+                  onTap: () =>
+                      ref.read(exploreFiltersProvider.notifier).clear(),
+                ),
+            ],
           ),
-          PillChip(
-            label: 'No auth',
-            selected: filters.auths.contains(ApiAuth.none),
-            showCheck: true,
-            onTap: () => ref
-                .read(exploreFiltersProvider.notifier)
-                .toggleAuth(ApiAuth.none),
-          ),
-          if (filters.httpsOnly || filters.auths.isNotEmpty)
-            PillChip(
-              label: 'Clear',
-              icon: Icons.close_rounded,
-              onTap: () => ref.read(exploreFiltersProvider.notifier).clear(),
-            ),
-        ],
+        ),
       ),
+      children: apis.isEmpty
+          ? <Widget>[
+              EmptyState(
+                icon: Icons.filter_list_off_rounded,
+                title: 'None of these match',
+                message: 'Clear filters to see all ${inCategory.length} APIs here.',
+                primaryLabel: 'Clear filters',
+                onPrimary: () =>
+                    ref.read(exploreFiltersProvider.notifier).clear(),
+              ),
+            ]
+          : <Widget>[
+              for (int i = 0; i < apis.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: Space.sm),
+                ApiRow(api: apis[i], showCategory: false),
+              ],
+            ],
     );
   }
 }

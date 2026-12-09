@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import 'app_button.dart';
 import 'section_header.dart';
 
 /// The one sheet shell: a 32x4 handle, 28dp top radius, the sheet's own
@@ -122,31 +124,63 @@ Future<T?> showAppSheet<T>({
   bool expand = false,
   bool scrollable = true,
 }) {
+  final NavigatorState nav = Navigator.of(context, rootNavigator: true);
   final AppColors c = context.colors;
-  return showModalBottomSheet<T>(
-    context: context,
-    // The root navigator, so a sheet covers the floating nav.
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: c.scrim,
-    sheetAnimationStyle: AnimationStyle(
-      duration: Motion.of(context, Motion.sheet),
-      curve: Motion.curveOf(context, Motion.decelerate),
-    ),
-    builder: (BuildContext context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: AppBottomSheet(
-        title: title,
-        note: note,
-        subtitle: subtitle,
-        actions: actions,
-        expand: expand,
-        scrollable: scrollable,
-        child: Builder(builder: builder),
+  return nav.push(
+    _SheetRoute<T>(
+      capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
+      barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      modalBarrierColor: c.scrim,
+      sheetAnimationStyle: appSheetStyle(context),
+      builder: (BuildContext context) => RepaintBoundary(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: AppBottomSheet(
+            title: title,
+            note: note,
+            subtitle: subtitle,
+            actions: actions,
+            expand: expand,
+            scrollable: scrollable,
+            child: Builder(builder: builder),
+          ),
+        ),
       ),
     ),
   );
+}
+
+/// Pauses the push slide clock until frame 1 finishes laying out, so heavy
+/// sheets never lose their slide frames during initial build.
+class _SheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _SheetRoute({
+    required super.builder,
+    required super.isScrollControlled,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.backgroundColor,
+    super.modalBarrierColor,
+    super.sheetAnimationStyle,
+  });
+
+  @override
+  TickerFuture didPush() {
+    final TickerFuture future = super.didPush();
+    if (controller case final AnimationController c when c.isAnimating) {
+      c.stop();
+      WidgetsBinding.instance.endOfFrame.then((_) {
+        if (isActive &&
+            !c.isAnimating &&
+            c.value == 0 &&
+            c.status == AnimationStatus.forward) {
+          c.forward();
+        }
+      });
+    }
+    return future;
+  }
 }
 
 /// A confirmation that names what will be lost. Returns true on confirm.
@@ -161,9 +195,10 @@ Future<bool> confirmDialog(
   final bool? ok = await showDialog<bool>(
     context: context,
     useRootNavigator: true,
+    animationStyle: appDialogStyle(context),
     barrierColor: c.scrim,
     builder: (BuildContext ctx) => Dialog(
-      backgroundColor: c.surfaceContainer,
+      backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.sheet),
         side: BorderSide(color: c.outline),
@@ -185,19 +220,17 @@ Future<bool> confirmDialog(
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: Space.sm,
               children: <Widget>[
-                TextButton(
+                AppButton(
+                  label: cancelLabel,
+                  compact: true,
+                  type: AppButtonType.secondary,
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(
-                    cancelLabel,
-                    style: AppType.titleMedium.copyWith(color: c.onSurface),
-                  ),
                 ),
-                TextButton(
+                AppButton(
+                  label: confirmLabel,
+                  compact: true,
+                  type: AppButtonType.danger,
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text(
-                    confirmLabel,
-                    style: AppType.titleMedium.copyWith(color: c.danger),
-                  ),
                 ),
               ],
             ),
@@ -210,7 +243,7 @@ Future<bool> confirmDialog(
 }
 
 /// A three-way question: Save, Discard or Cancel, which is what closing an
-/// unsaved request asks (board 2.8).
+/// unsaved request asks.
 enum SaveChoice { save, discard, cancel }
 
 Future<SaveChoice> askToSave(
@@ -221,9 +254,10 @@ Future<SaveChoice> askToSave(
   final SaveChoice? choice = await showDialog<SaveChoice>(
     context: context,
     useRootNavigator: true,
+    animationStyle: appDialogStyle(context),
     barrierColor: c.scrim,
     builder: (BuildContext ctx) => Dialog(
-      backgroundColor: c.surfaceContainer,
+      backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.sheet),
         side: BorderSide(color: c.outline),
@@ -244,30 +278,27 @@ Future<SaveChoice> askToSave(
               style: AppType.body.copyWith(color: c.onSurfaceVariant),
             ),
             const SizedBox(height: Space.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
               spacing: Space.sm,
+              runSpacing: Space.sm,
               children: <Widget>[
-                TextButton(
+                AppButton(
+                  label: 'Cancel',
+                  compact: true,
+                  type: AppButtonType.secondary,
                   onPressed: () => Navigator.of(ctx).pop(SaveChoice.cancel),
-                  child: Text(
-                    'Cancel',
-                    style: AppType.titleMedium.copyWith(color: c.onSurface),
-                  ),
                 ),
-                TextButton(
+                AppButton(
+                  label: 'Discard',
+                  compact: true,
+                  type: AppButtonType.danger,
                   onPressed: () => Navigator.of(ctx).pop(SaveChoice.discard),
-                  child: Text(
-                    'Discard',
-                    style: AppType.titleMedium.copyWith(color: c.danger),
-                  ),
                 ),
-                TextButton(
+                AppButton(
+                  label: 'Save',
+                  compact: true,
                   onPressed: () => Navigator.of(ctx).pop(SaveChoice.save),
-                  child: Text(
-                    'Save',
-                    style: AppType.titleMedium.copyWith(color: c.accent),
-                  ),
                 ),
               ],
             ),

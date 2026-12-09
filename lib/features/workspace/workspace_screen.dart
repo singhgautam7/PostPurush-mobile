@@ -210,7 +210,11 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       request: tab.draft,
     );
     if (target == null) return;
-    await controller.save(name: target.name, folderId: target.folderId);
+    await controller.save(
+      name: target.name,
+      folderId: target.folderId,
+      setFolder: true,
+    );
     if (mounted) AppSnackbar.info(context, 'Saved to Folders');
   }
 
@@ -274,7 +278,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             onPrimary: () => ref.read(workspaceProvider.notifier).openBlank(),
             secondaryLabel: 'Folders',
             secondaryIcon: Icons.folder_open_rounded,
-            onSecondary: () => context.go(Routes.collections),
+            onSecondary: () => context.push(Routes.collections),
           ),
         ),
       );
@@ -376,14 +380,6 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
                                   : () => _addMissing(missing.first, env),
                             ),
                           ),
-                        if (tab.draft.url.isEmpty) ...<Widget>[
-                          const SizedBox(height: Space.lg),
-                          _QuickActions(
-                            onPasteCurl: _pasteCurl,
-                            onExplore: () => context.go(Routes.explore),
-                            onRecent: () => context.push(Routes.history),
-                          ),
-                        ],
                         const SizedBox(height: Space.lg),
                         SegmentedToggle<RequestPane>(
                           options: const <(RequestPane, String)>[
@@ -717,37 +713,6 @@ class _TitleRow extends StatelessWidget {
     if (tab.dirty) return 'edited just now';
     return 'saved · ${Fmt.relative(tab.draft.updatedAt)}';
   }
-}
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({
-    required this.onPasteCurl,
-    required this.onExplore,
-    required this.onRecent,
-  });
-
-  final VoidCallback onPasteCurl;
-  final VoidCallback onExplore;
-  final VoidCallback onRecent;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: Space.sm,
-    runSpacing: Space.sm,
-    children: <Widget>[
-      PillChip(
-        label: 'Paste cURL',
-        icon: Icons.content_paste_rounded,
-        onTap: onPasteCurl,
-      ),
-      PillChip(
-        label: 'From Explore',
-        icon: Icons.explore_outlined,
-        onTap: onExplore,
-      ),
-      PillChip(label: 'Recent', icon: Icons.history_rounded, onTap: onRecent),
-    ],
-  );
 }
 
 /// The four panes.
@@ -1178,7 +1143,9 @@ class _SheetScrim extends StatelessWidget {
           ignoring: t < 0.05,
           child: GestureDetector(
             onTap: onTap,
-            child: ColoredBox(color: Color.lerp(Colors.transparent, scrim, t)!),
+            child: ColoredBox(
+              color: Color.lerp(scrim.withValues(alpha: 0), scrim, t)!,
+            ),
           ),
         );
       },

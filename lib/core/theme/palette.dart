@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'oklch.dart';
@@ -16,6 +18,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.surfaceContainer,
     required this.surfaceContainerHigh,
     required this.outline,
+    required this.outlineStrong,
     required this.divider,
     required this.onSurface,
     required this.onSurfaceVariant,
@@ -53,6 +56,9 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// 1px borders. Depth lives here.
   final Color outline;
+
+  /// Mid-tone Material outline role (switches, outlined controls, >=3:1 contrast).
+  final Color outlineStrong;
 
   /// Hairline between rows inside one container.
   final Color divider;
@@ -151,6 +157,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? surfaceContainer,
     Color? surfaceContainerHigh,
     Color? outline,
+    Color? outlineStrong,
     Color? divider,
     Color? onSurface,
     Color? onSurfaceVariant,
@@ -181,6 +188,7 @@ class AppColors extends ThemeExtension<AppColors> {
       surfaceContainer: surfaceContainer ?? this.surfaceContainer,
       surfaceContainerHigh: surfaceContainerHigh ?? this.surfaceContainerHigh,
       outline: outline ?? this.outline,
+      outlineStrong: outlineStrong ?? this.outlineStrong,
       divider: divider ?? this.divider,
       onSurface: onSurface ?? this.onSurface,
       onSurfaceVariant: onSurfaceVariant ?? this.onSurfaceVariant,
@@ -220,6 +228,7 @@ class AppColors extends ThemeExtension<AppColors> {
         other.surfaceContainerHigh,
       ),
       outline: l(outline, other.outline),
+      outlineStrong: l(outlineStrong, other.outlineStrong),
       divider: l(divider, other.divider),
       onSurface: l(onSurface, other.onSurface),
       onSurfaceVariant: l(onSurfaceVariant, other.onSurfaceVariant),
@@ -262,7 +271,7 @@ class ThemeFamily {
     required this.primaryLightness,
     required this.primaryChroma,
     required this.primaryContainerChroma,
-    required this.hasAmoled,
+    this.hasAmoled = true,
     this.lightSurfaceSink = 0,
     this.lightOnPrimary,
     double? darkNeutralChroma,
@@ -338,7 +347,7 @@ class ThemeFamily {
     primaryLightness: 0.24,
     primaryChroma: 0.012,
     primaryContainerChroma: 0.006,
-    hasAmoled: false,
+    hasAmoled: true,
   );
 
   static const ThemeFamily hostman = ThemeFamily(
@@ -351,7 +360,7 @@ class ThemeFamily {
     primaryLightness: 0.58,
     primaryChroma: 0.16,
     primaryContainerChroma: 0.05,
-    hasAmoled: false,
+    hasAmoled: true,
     darkNeutralChroma: 1,
   );
 
@@ -365,7 +374,7 @@ class ThemeFamily {
     primaryLightness: 0.54,
     primaryChroma: 0.18,
     primaryContainerChroma: 0.045,
-    hasAmoled: false,
+    hasAmoled: true,
   );
 
   static const ThemeFamily lithub = ThemeFamily(
@@ -391,7 +400,7 @@ class ThemeFamily {
     primaryLightness: 0.54,
     primaryChroma: 0.13,
     primaryContainerChroma: 0.045,
-    hasAmoled: false,
+    hasAmoled: true,
     darkNeutralChroma: 1,
   );
 
@@ -405,10 +414,156 @@ class ThemeFamily {
     primaryLightness: 0.66,
     primaryChroma: 0.13,
     primaryContainerChroma: 0.06,
-    hasAmoled: false,
+    hasAmoled: true,
     lightSurfaceSink: 0.01,
     lightOnPrimary: Oklch(0.22, 0.03, 88),
     darkNeutralChroma: 1.1,
+  );
+
+  // Curated OKLCh families from Kuber / Mull.
+  static const ThemeFamily vellum = ThemeFamily(
+    id: 'vellum',
+    name: 'Vellum',
+    blurb: 'warm parchment',
+    neutralHue: 80,
+    neutralChroma: 1.3,
+    primaryHue: 70,
+    primaryLightness: 0.56,
+    primaryChroma: 0.10,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily foxglove = ThemeFamily(
+    id: 'foxglove',
+    name: 'Foxglove',
+    blurb: 'soft plum',
+    neutralHue: 330,
+    neutralChroma: 1.05,
+    primaryHue: 325,
+    primaryLightness: 0.55,
+    primaryChroma: 0.12,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily clay = ThemeFamily(
+    id: 'clay',
+    name: 'Clay',
+    blurb: 'greige',
+    neutralHue: 75,
+    neutralChroma: 2.2,
+    primaryHue: 45,
+    primaryLightness: 0.50,
+    primaryChroma: 0.055,
+    primaryContainerChroma: 0.02,
+    darkNeutralChroma: 1.2,
+  );
+
+  static const ThemeFamily perch = ThemeFamily(
+    id: 'perch',
+    name: 'Perch',
+    blurb: 'violet',
+    neutralHue: 265,
+    neutralChroma: 1.0,
+    primaryHue: 265,
+    primaryLightness: 0.52,
+    primaryChroma: 0.11,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily ember = ThemeFamily(
+    id: 'ember',
+    name: 'Ember',
+    blurb: 'amber',
+    neutralHue: 55,
+    neutralChroma: 1.35,
+    primaryHue: 45,
+    primaryLightness: 0.56,
+    primaryChroma: 0.11,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily fern = ThemeFamily(
+    id: 'fern',
+    name: 'Fern',
+    blurb: 'cool green',
+    neutralHue: 160,
+    neutralChroma: 1.15,
+    primaryHue: 162,
+    primaryLightness: 0.54,
+    primaryChroma: 0.10,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily tide = ThemeFamily(
+    id: 'tide',
+    name: 'Tide',
+    blurb: 'teal',
+    neutralHue: 189,
+    neutralChroma: 1.0,
+    primaryHue: 189,
+    primaryLightness: 0.50,
+    primaryChroma: 0.09,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily blush = ThemeFamily(
+    id: 'blush',
+    name: 'Blush',
+    blurb: 'rose',
+    neutralHue: 359,
+    neutralChroma: 1.05,
+    primaryHue: 359,
+    primaryLightness: 0.55,
+    primaryChroma: 0.12,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily iris = ThemeFamily(
+    id: 'iris',
+    name: 'Iris',
+    blurb: 'purple',
+    neutralHue: 290,
+    neutralChroma: 1.0,
+    primaryHue: 290,
+    primaryLightness: 0.55,
+    primaryChroma: 0.12,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily citron = ThemeFamily(
+    id: 'citron',
+    name: 'Citron',
+    blurb: 'yellow green',
+    neutralHue: 113,
+    neutralChroma: 1.2,
+    primaryHue: 113,
+    primaryLightness: 0.55,
+    primaryChroma: 0.10,
+    primaryContainerChroma: 0.04,
+  );
+
+  static const ThemeFamily saffron = ThemeFamily(
+    id: 'saffron',
+    name: 'Saffron',
+    blurb: 'gold',
+    neutralHue: 90,
+    neutralChroma: 1.25,
+    primaryHue: 90,
+    primaryLightness: 0.58,
+    primaryChroma: 0.12,
+    primaryContainerChroma: 0.05,
+  );
+
+  static const ThemeFamily ruby = ThemeFamily(
+    id: 'ruby',
+    name: 'Ruby',
+    blurb: 'crimson',
+    neutralHue: 18,
+    neutralChroma: 1.15,
+    primaryHue: 18,
+    primaryLightness: 0.50,
+    primaryChroma: 0.16,
+    primaryContainerChroma: 0.05,
   );
 
   static const List<ThemeFamily> all = <ThemeFamily>[
@@ -420,6 +575,18 @@ class ThemeFamily {
     lithub,
     shotsapp,
     clapchat,
+    vellum,
+    foxglove,
+    clay,
+    perch,
+    ember,
+    fern,
+    tide,
+    blush,
+    iris,
+    citron,
+    saffron,
+    ruby,
   ];
 
   static ThemeFamily byId(String id) =>
@@ -444,30 +611,90 @@ class ThemeFamily {
     );
   }
 
-  AppColors colors(Tone tone) =>
-      tone == Tone.light ? _light() : _dark(amoled: tone == Tone.amoled);
+  AppColors colors(Tone tone, {bool expressive = true}) => tone == Tone.light
+      ? _light(expressive: expressive)
+      : _dark(amoled: tone == Tone.amoled, expressive: expressive);
 
-  Oklch _n(double l, double c, {bool dark = false}) =>
-      Oklch(l, c * (dark ? darkNeutralChroma : neutralChroma), neutralHue);
-  Oklch _nd(double l, double c) => _n(l, c, dark: true);
+  Oklch _n(
+    double l,
+    double c, {
+    bool dark = false,
+    bool expressive = true,
+  }) => Oklch(
+    l,
+    expressive ? c * (dark ? darkNeutralChroma : neutralChroma) : 0,
+    neutralHue,
+  );
+
+  Oklch _nd(double l, double c, {bool expressive = true}) =>
+      _n(l, c, dark: true, expressive: expressive);
+
   Oklch _p(double l, double c) => Oklch(l, c, primaryHue);
 
-  AppColors _light() {
+  static double _contrastRatio(Color a, Color b) {
+    final double x = a.computeLuminance();
+    final double y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+
+  double get _guardedLightness {
+    if (lightOnPrimary != null) return primaryLightness;
+    final List<Color> worst = <Color>[
+      _n(0.955, 0.014).toColor(),
+      const Oklch(0.965, 0, 0).toColor(),
+    ];
+    double l = primaryLightness;
+    bool fails(double candidate) {
+      final Color p = _p(candidate, primaryChroma).toColor();
+      return _contrastRatio(Colors.white, p) < 4.5 ||
+          worst.any((Color w) => _contrastRatio(p, w) < 4.5);
+    }
+
+    while (l > 0.30 && fails(l)) {
+      l = ((l - 0.005) * 1000).round() / 1000;
+    }
+    return l;
+  }
+
+  AppColors _light({bool expressive = true}) {
     final double pc = primaryChroma;
-    final double sink = lightSurfaceSink;
+    final double sink = expressive ? lightSurfaceSink : 0;
+    final double lp = _guardedLightness;
     return AppColors(
-      surface: _n(0.99 - sink, 0.004).toColor(),
-      surfaceContainer: _n(0.965 - 1.6 * sink, 0.008).toColor(),
-      surfaceContainerHigh: _n(0.935 - 2.2 * sink, 0.011).toColor(),
-      outline: _n(0.885 - 2.2 * sink, 0.012).toColor(),
-      divider: _n(0.92 - 1.6 * sink, 0.008).toColor(),
-      onSurface: _n(0.20, 0.02).toColor(),
-      onSurfaceVariant: _n(0.52, 0.02).toColor(),
-      onSurfaceMuted: _n(0.62, 0.02).toColor(),
-      icon: _n(0.30, 0.02).toColor(),
-      iconMuted: _n(0.45, 0.02).toColor(),
-      primary: _p(primaryLightness, pc).toColor(),
-      primaryPressed: _p(primaryLightness - 0.07, pc - 0.01).toColor(),
+      surface: _n(expressive ? 0.99 - sink : 1.0, 0.004, expressive: expressive)
+          .toColor(),
+      surfaceContainer: _n(
+        expressive ? 0.965 - 1.6 * sink : 0.965,
+        0.008,
+        expressive: expressive,
+      ).toColor(),
+      surfaceContainerHigh: _n(
+        expressive ? 0.935 - 2.2 * sink : 0.935,
+        0.011,
+        expressive: expressive,
+      ).toColor(),
+      outline: _n(
+        expressive ? 0.885 - 2.2 * sink : 0.885,
+        0.012,
+        expressive: expressive,
+      ).toColor(),
+      outlineStrong: _n(0.60, 0.014, expressive: expressive).toColor(),
+      divider: _n(
+        expressive ? 0.92 - 1.6 * sink : 0.92,
+        0.008,
+        expressive: expressive,
+      ).toColor(),
+      onSurface: _n(0.20, 0.02, expressive: expressive).toColor(),
+      onSurfaceVariant: _n(
+        expressive ? 0.52 : 0.48,
+        0.02,
+        expressive: expressive,
+      ).toColor(),
+      onSurfaceMuted: _n(0.62, 0.02, expressive: expressive).toColor(),
+      icon: _n(0.30, 0.02, expressive: expressive).toColor(),
+      iconMuted: _n(0.45, 0.02, expressive: expressive).toColor(),
+      primary: _p(lp, pc).toColor(),
+      primaryPressed: _p(lp - 0.07, pc - 0.01).toColor(),
       primaryContainer: _p(0.92, primaryContainerChroma).toColor(),
       onPrimary: (lightOnPrimary ?? const Oklch(1, 0, 0)).toColor(),
       onPrimaryContainer: _p(0.38, pc).toColor(),
@@ -478,52 +705,67 @@ class ThemeFamily {
       danger: const Oklch(0.55, 0.16, 25).toColor(),
       dangerContainer: const Oklch(0.97, 0.02, 25).toColor(),
       onDangerContainer: const Oklch(0.48, 0.17, 25).toColor(),
-      inverseSurface: _n(0.22, 0.02).toColor(),
-      onInverseSurface: _n(0.97, 0.004).toColor(),
+      inverseSurface: _n(0.22, 0.02, expressive: expressive).toColor(),
+      onInverseSurface: _n(0.97, 0.004, expressive: expressive).toColor(),
       shadow: const Oklch(0.35, 0.06, 265, 0.09).toColor(),
-      scrim: Oklch(0.20, 0.02, neutralHue, 0.42).toColor(),
+      scrim: Oklch(
+        0.20,
+        expressive ? 0.02 : 0,
+        neutralHue,
+        0.42,
+      ).toColor(),
       tone: Tone.light,
       accentHue: primaryHue,
     );
   }
 
-  AppColors _dark({required bool amoled}) {
-    // True black drops the page to black and sinks the containers under it;
-    // everything else keeps its dark value.
+  AppColors _dark({required bool amoled, bool expressive = true}) {
     final double pcd = primaryChroma * 0.81;
     return AppColors(
       surface: amoled
           ? const Oklch(0, 0, 0).toColor()
-          : _nd(0.205, 0.012).toColor(),
+          : _nd(0.205, 0.012, expressive: expressive).toColor(),
       surfaceContainer: _nd(
-        amoled ? 0.13 : 0.255,
-        amoled ? 0.012 : 0.014,
+        amoled ? 0.18 : 0.255,
+        amoled ? 0.008 : 0.014,
+        expressive: expressive,
       ).toColor(),
       surfaceContainerHigh: _nd(
-        amoled ? 0.15 : 0.30,
-        amoled ? 0.012 : 0.016,
+        amoled ? 0.215 : 0.30,
+        amoled ? 0.010 : 0.016,
+        expressive: expressive,
       ).toColor(),
-      outline: _nd(amoled ? 0.30 : 0.36, amoled ? 0.014 : 0.016).toColor(),
-      divider: _nd(amoled ? 0.24 : 0.30, 0.014).toColor(),
-      onSurface: _nd(0.96, 0.005).toColor(),
-      onSurfaceVariant: _nd(0.72, 0.012).toColor(),
-      onSurfaceMuted: _nd(0.60, 0.012).toColor(),
-      icon: _nd(0.90, 0.008).toColor(),
-      iconMuted: _nd(0.72, 0.012).toColor(),
+      outline: _nd(
+        amoled ? 0.33 : 0.36,
+        amoled ? 0.014 : 0.016,
+        expressive: expressive,
+      ).toColor(),
+      outlineStrong: _nd(0.60, 0.014, expressive: expressive).toColor(),
+      divider: _nd(amoled ? 0.24 : 0.30, 0.014, expressive: expressive)
+          .toColor(),
+      onSurface: _nd(0.96, 0.005, expressive: expressive).toColor(),
+      onSurfaceVariant: _nd(
+        expressive ? 0.72 : 0.74,
+        0.012,
+        expressive: expressive,
+      ).toColor(),
+      onSurfaceMuted: _nd(0.60, 0.012, expressive: expressive).toColor(),
+      icon: _nd(0.90, 0.008, expressive: expressive).toColor(),
+      iconMuted: _nd(0.72, 0.012, expressive: expressive).toColor(),
       primary: _p(0.74, pcd).toColor(),
       primaryPressed: _p(0.68, pcd).toColor(),
-      primaryContainer: _p(0.28, pcd * 0.46).toColor(),
-      onPrimary: _nd(0.14, 0.01).toColor(),
+      primaryContainer: _p(amoled ? 0.27 : 0.28, pcd * 0.46).toColor(),
+      onPrimary: _nd(0.14, 0.01, expressive: expressive).toColor(),
       onPrimaryContainer: _p(0.90, pcd * 0.46).toColor(),
       accent: _p(0.85, pcd * 0.69).toColor(),
       success: const Oklch(0.72, 0.11, 145).toColor(),
       successContainer: const Oklch(0.28, 0.05, 145).toColor(),
       onSuccessContainer: const Oklch(0.84, 0.10, 145).toColor(),
       danger: const Oklch(0.72, 0.14, 25).toColor(),
-      dangerContainer: Oklch(amoled ? 0.20 : 0.26, 0.05, 25).toColor(),
+      dangerContainer: Oklch(amoled ? 0.27 : 0.26, 0.07, 25).toColor(),
       onDangerContainer: const Oklch(0.82, 0.11, 25).toColor(),
-      inverseSurface: _nd(0.93, 0.008).toColor(),
-      onInverseSurface: _nd(0.20, 0.02).toColor(),
+      inverseSurface: _nd(0.93, 0.008, expressive: expressive).toColor(),
+      onInverseSurface: _nd(0.20, 0.02, expressive: expressive).toColor(),
       shadow: const Oklch(0, 0, 0, 0.5).toColor(),
       scrim: const Oklch(0, 0, 0, 0.55).toColor(),
       tone: amoled ? Tone.amoled : Tone.dark,

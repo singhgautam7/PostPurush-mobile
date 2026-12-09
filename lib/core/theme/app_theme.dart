@@ -12,19 +12,33 @@ import 'typography.dart';
 abstract final class AppTheme {
   static final Map<String, ThemeData> _cache = <String, ThemeData>{};
 
-  static ThemeData of(ThemeFamily family, Tone tone) {
+  static ThemeData of(
+    ThemeFamily family,
+    Tone tone, {
+    bool expressive = true,
+  }) {
     return _cache.putIfAbsent(
-      '${family.id}:${tone.name}',
-      () => _build(family.colors(tone), tone != Tone.light),
+      '${family.id}:${tone.name}:$expressive',
+      () => _build(
+        family.colors(tone, expressive: expressive),
+        tone != Tone.light,
+      ),
     );
   }
 
   /// Android dynamic colour, keyed by the wallpaper seed so it caches like any
   /// other theme.
-  static ThemeData fromSeed(Color seed, Tone tone) {
+  static ThemeData fromSeed(
+    Color seed,
+    Tone tone, {
+    bool expressive = true,
+  }) {
     return _cache.putIfAbsent(
-      'seed:${seed.toARGB32()}:${tone.name}',
-      () => _build(ThemeFamily.fromSeed(seed).colors(tone), tone != Tone.light),
+      'seed:${seed.toARGB32()}:${tone.name}:$expressive',
+      () => _build(
+        ThemeFamily.fromSeed(seed).colors(tone, expressive: expressive),
+        tone != Tone.light,
+      ),
     );
   }
 
@@ -46,7 +60,7 @@ abstract final class AppTheme {
           surfaceContainer: c.surfaceContainer,
           surfaceContainerHigh: c.surfaceContainerHigh,
           onSurfaceVariant: c.onSurfaceVariant,
-          outline: c.outline,
+          outline: c.outlineStrong,
           outlineVariant: c.divider,
           error: c.danger,
           errorContainer: c.dangerContainer,
@@ -66,6 +80,8 @@ abstract final class AppTheme {
       textTheme: text,
       fontFamily: AppType.sans,
       splashFactory: InkSparkle.splashFactory,
+      splashColor: c.onSurface.withValues(alpha: 0.1),
+      highlightColor: c.onSurface.withValues(alpha: 0.1),
       // No tap sound anywhere. Every control the app draws is an Ink widget
       // with `enableFeedback: false`; these cover the Material widgets that
       // read the feedback setting off the theme instead, so a dialog button
@@ -112,9 +128,14 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),
       switchTheme: SwitchThemeData(
+        thumbIcon: WidgetStateProperty.resolveWith<Icon?>(
+          (Set<WidgetState> s) => s.contains(WidgetState.selected)
+              ? Icon(Icons.check_rounded, size: 16, color: c.primary)
+              : null,
+        ),
         thumbColor: WidgetStateProperty.resolveWith(
           (Set<WidgetState> s) =>
-              s.contains(WidgetState.selected) ? c.onPrimary : c.surface,
+              s.contains(WidgetState.selected) ? c.onPrimary : c.outlineStrong,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (Set<WidgetState> s) => s.contains(WidgetState.selected)
@@ -122,8 +143,9 @@ abstract final class AppTheme {
               : c.surfaceContainerHigh,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (Set<WidgetState> s) =>
-              s.contains(WidgetState.selected) ? c.primary : c.outline,
+          (Set<WidgetState> s) => s.contains(WidgetState.selected)
+              ? c.primary
+              : c.outlineStrong,
         ),
       ),
     );

@@ -127,12 +127,9 @@ specs/                     the design board and performance.md (gitignored)
   or a magic size outside that layer is a bug.
 - Read colours as `context.colors.<role>`, type as `AppType.<step>`, everything else from
   `Space`, `Radii`, `IconSpec`, `Motion`, `NavSpec`, `Elevations`.
-- Eight families. The default, PostPurush, is the launcher icon's own green,
-  `oklch(0.52 0.10 145)`, measured from the icon board's bowl: an app whose accent
-  disagrees with its own icon looks like two products. The main board's original
-  indigo at hue 272 is kept as the `indigo` family, alongside the six web presets,
-  all numbers on the same formulas. True black ships for PostPurush, indigo and
-  lithub-blue.
+- Twenty colour families (`AppColors` / `ThemeFamily.all`): all 8 original PostPurush families plus 12 Kuber curated palettes. `Pure black` works across all 20 families (disabled in Light mode), and `Expressive colours` toggles neutral OKLCh chroma-0 surface ramps while preserving chromatic accents.
+- **Motion (`lib/core/motion/`):** `MotionLevel` (`expressive`, `subtle`, `off`) resolves automatically from Android RAM (`< 3584 MB` / `isLowRamDevice` via `PlatformSurfaces.deviceMemory`) and OS accessibility flags; never expose a manual Motion setting. Wrap `MaterialApp.router` once in `ThemeRipple` with `themeAnimationDuration: Duration.zero` and `MotionScopeHost`.
+- **Shared widgets (`lib/core/widgets/`):** `HeaderPage` + `AppHeader` + `HeaderSearchBar` (`HeaderPage.searchGap()` right before `HeaderSearchBar`), `PageScaffold` (L12 sticky button below scroll area with 24 dp `IgnorePointer` fade), `AppButton` (morphs pill -> 8/12 dp on `Pressable`), `AppIconButton` (circle -> 12 dp squircle), `PillChip` (48 dp tap region, `runSpacing = PillChip.runSpacing`, alpha-0 target fill fade), `SegmentedToggle` (`primary` 12 dp squircle + 15% press widen), `showAppMenu` (single-panel `_AppMenuRoute`), `showAppSheet` (first-frame-held `_SheetRoute`), `AppTooltip`.
 - **Theme caching.** Settings live in SharedPreferences and are read synchronously in
   `main`, before the first frame, so the default theme never flashes. `AppTheme.of` and
   `AppTheme.fromSeed` memoise by (family, tone) and by seed, so a theme switch is a map
@@ -204,29 +201,28 @@ Two notes on deliberate non-dependencies, so nobody "fixes" them by adding a pac
 ## Nav
 
 Four destinations, evenly spaced, icon-only when inactive, the active one expanding into a
-labelled `primaryContainer` pill: **Folders · Explore · Search · More**. No centre
-action. New request is a circular button beside the pill, on the same line, and it stands
-on every destination: it is the app's one primary action, and a request composed from
-Explore returns to Explore. It opens the workspace on the root navigator for that reason.
-The workspace hides the pill for its whole life (`navHiddenProvider`), as does every other
-pushed page, and each one's primary action floats where the pill was.
-
-Environments, Analytics, Testing, API docs and History live in More, not in the nav.
-Privacy, Permissions and About sit under it too. The version on About and More is
-the one Android reports for the installed package, read through
-`PlatformSurfaces.appVersion`; `AboutInfo` holds only the links and the string to
-show before the channel answers.
+labelled `primaryContainer` pill: **Home · Explore · Search · More**. Switching tabs slides
+side-by-side via `BranchStack` + `WarmTab` offstage pre-warming; tapping the active tab
+scrolls its list to top. `NavFab` (`+`) stands beside the pill on every destination and
+opens the workspace on the root navigator.
+Environments, Folders & Requests, Network & Speed, Dev tools, Backup & Import, Testing,
+API docs, Analytics, History, Privacy, Permissions and About live in More. `ACCESS_NETWORK_STATE`
+is declared alongside `INTERNET` solely to inspect active transport and system DNS inside
+the manual `Network & Speed` tool.
 
 ## Release
 
 ```bash
-flutter build apk --release --target-platform android-arm64
+flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --target-platform android-arm64
+flutter build apk --release --obfuscate --split-debug-info=build/symbols --target-platform android-arm64
 ```
 
-Expected APK: around 12 to 14 MB for arm64, dominated by the Flutter engine, the bundled
-Instrument Sans variable fonts and the Explore catalogue JSON. Not yet measured on this
-build. R8 and resource shrinking are on by default in Flutter's release build. No signing
-config yet.
+Measured at 23.2 MB for arm64, dominated by the Flutter engine, the bundled Instrument
+Sans variable fonts and the 100 KB Explore catalogue. R8 and resource shrinking are on by
+default in Flutter's release build. A release build also prints a tree-shaking notice about
+`CupertinoIcons`: that reference is inside `printing`, not in this app, and there is
+nothing here to fix. Signing reads `android/key.properties` when it exists and falls back
+to the debug key when it does not.
 
 ## Known gotchas
 
@@ -339,7 +335,26 @@ Each of these cost time once. None of them is obvious from the code.
 - **The workspace is a page, not a destination.** It hides the pill for its
   whole life and the shell ignores tab swipes while the pill is hidden, so a
   horizontal drag over a request cannot switch tabs behind it.
-- **The emulator needs headroom.** Android refuses any install while free space
+- **A plugin on Java 8 warns on every build.** `printing` 5.15.1 declares
+  source and target 8, which javac calls obsolete, three lines per build. The
+  root `android/build.gradle.kts` raises library modules to 17, and the place
+  that works is narrow: the compile task reads its compatibility from the
+  `android` extension, `--release` is rejected by the Android plugin, a
+  `plugins.withId` callback is overwritten by the module's own `android` block,
+  and by `projectsEvaluated` the extension is finalized. It has to be an
+  `afterEvaluate` registered before anything forces a project to evaluate,
+  which is why that block sits above `evaluationDependsOn` in the file.
+- **Never write `ValueNotifier`s or `_snap()` inside `build()`.** Sync `HeaderPage` state in
+  `didChangeDependencies`, `didUpdateWidget`, and `ref.listen`.
+- **Keep `HeaderSearchBar` paired with `HeaderPage.searchGap()`.** Using `sliverGap()`
+  duplicates status-bar padding above the rest field, and relying only on `minExtent ==
+  maxExtent` sliver `shrinkOffset` keeps `shrinkOffset` at `0` so the search bar never morphs.
+- **Any pushed page hiding `navHiddenProvider` must capture `_nav` in `initState` and restore
+  it in `dispose()`** (both `WorkspaceScreen` and `DocViewScreen`).
+- **Keep `ThemeRipple` pointer-down `Offset` in `State`**, never a local inside `build()`.
+- **Pre-Android-12 night splash (`drawable-night*/launch_background.xml`)** must use an explicit
+  `#121D13` solid fill rather than `@drawable/background` to avoid light-green flashes on API 30.
+- **Emulators need headroom.** Android refuses any install while free space
   is under roughly 10% of the data partition, whatever the APK's size, with
   `INSTALL_FAILED_INSUFFICIENT_STORAGE`. A debug APK is about 106 MB and a
   profile one about 46 MB; if installs start failing, free space on the device

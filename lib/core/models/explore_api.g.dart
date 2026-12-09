@@ -12,6 +12,12 @@ _ApiSample _$ApiSampleFromJson(Map<String, dynamic> json) => _ApiSample(
       HttpMethod.get,
   path: json['path'] as String? ?? '',
   description: json['description'] as String? ?? '',
+  headers:
+      (json['headers'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, e as String),
+      ) ??
+      const <String, String>{},
+  body: json['body'] as String? ?? '',
 );
 
 Map<String, dynamic> _$ApiSampleToJson(_ApiSample instance) =>
@@ -19,6 +25,8 @@ Map<String, dynamic> _$ApiSampleToJson(_ApiSample instance) =>
       'method': _$HttpMethodEnumMap[instance.method]!,
       'path': instance.path,
       'description': instance.description,
+      'headers': instance.headers,
+      'body': instance.body,
     };
 
 const _$HttpMethodEnumMap = {

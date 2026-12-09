@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
@@ -38,7 +39,7 @@ class AppCard extends StatelessWidget {
     final Widget body = Padding(padding: padding, child: child);
     // The shape carries the radius. Material asserts if both are given, and
     // the outline is what the card's depth is made of, so the shape wins.
-    return Material(
+    final Widget card = Material(
       color: fill,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -47,7 +48,19 @@ class AppCard extends StatelessWidget {
       ),
       child: onTap == null
           ? body
-          : InkWell(enableFeedback: false, onTap: onTap, child: body),
+          : InkWell(
+              enableFeedback: false,
+              overlayColor: rowPressedLayer(c),
+              borderRadius: BorderRadius.circular(radius),
+              onTap: onTap,
+              child: body,
+            ),
+    );
+    if (onTap == null) return card;
+    return Pressable(
+      kind: PressKind.card,
+      restRadius: radius,
+      child: card,
     );
   }
 }
@@ -244,15 +257,101 @@ class AppRow extends StatelessWidget {
     );
 
     if (onTap == null && onLongPress == null) return content;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: subtitle == null ? title : '$title, $subtitle',
-      child: InkWell(
-        enableFeedback: false,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: content,
+    return Pressable(
+      kind: PressKind.row,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: subtitle == null ? title : '$title, $subtitle',
+        child: InkWell(
+          enableFeedback: false,
+          borderRadius: BorderRadius.circular(16),
+          customBorder: const InsetRowBorder(4, BorderRadius.all(Radius.circular(16))),
+          overlayColor: rowPressedLayer(c),
+          onTap: onTap,
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  AppHaptics.longPress();
+                  onLongPress!();
+                },
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
+/// Kuber's shared pressed-layer highlight (`onSurface` at 10% opacity) paired
+/// with Material's [InkSparkle] ripple.
+WidgetStateProperty<Color?> rowPressedLayer(AppColors c) =>
+    WidgetStateProperty.resolveWith<Color?>(
+      (Set<WidgetState> s) => s.contains(WidgetState.pressed)
+          ? c.onSurface.withValues(alpha: 0.1)
+          : null,
+    );
+
+/// Clips a row's splash and pressed state layer 4dp inside its box with 16dp
+/// corners (matching Kuber's `_InsetBorder`) so splashes follow rounded groups.
+class InsetRowBorder extends ShapeBorder {
+  const InsetRowBorder(this.inset, this.radius);
+
+  final double inset;
+  final BorderRadius radius;
+
+  Path _path(Rect rect) =>
+      Path()..addRRect(radius.toRRect(rect.deflate(inset)));
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => InsetRowBorder(inset * t, radius * t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is InsetRowBorder && other.inset == inset && other.radius == radius;
+
+  @override
+  int get hashCode => Object.hash(inset, radius);
+}
+
+/// Shared 40x40 rounded-12dp icon tile matching Kuber's More and Settings rows.
+class AppIconTile extends StatelessWidget {
+  const AppIconTile({
+    required this.icon,
+    this.muted = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final AppColors c = context.colors;
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: muted ? c.surfaceContainerHigh : cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        icon,
+        size: 22,
+        color: muted ? c.iconMuted : cs.onSecondaryContainer,
       ),
     );
   }

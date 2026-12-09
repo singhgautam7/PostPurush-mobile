@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/http/api_client.dart';
 import '../../core/http/code_export.dart';
 import '../../core/theme/palette.dart';
+import '../../core/util/platform_surfaces.dart';
 
 /// Whether a time is shown as `2 min ago` or as `14:07` (board 7).
 enum TimeStyle {
@@ -30,11 +31,16 @@ class AppSettings {
     this.familyId = 'postpurush',
     this.themeMode = ThemeMode.system,
     this.trueBlack = false,
+    this.expressiveColors = true,
+    this.textSizeLevel = 3,
     this.dynamicColor = false,
     this.timeoutSeconds = 30,
     this.followRedirects = true,
     this.verifySsl = true,
     this.defaultHeaders = const <String, String>{},
+    this.proxyEnabled = false,
+    this.proxyHost = '',
+    this.proxyPort = 8080,
     this.timeStyle = TimeStyle.relative,
     this.historyDays = 30,
     this.lastExportLanguage = CodeLanguage.curl,
@@ -44,9 +50,12 @@ class AppSettings {
   final String familyId;
   final ThemeMode themeMode;
 
-  /// True black. Only takes effect while dark is in effect, and only for a
-  /// family that ships it.
+  /// True black. Takes effect while dark is active across all families.
   final bool trueBlack;
+  final bool expressiveColors;
+
+  /// 1..5 index into [textSizeScales]; 3 = 1.0 (default).
+  final int textSizeLevel;
   final bool dynamicColor;
 
   final int timeoutSeconds;
@@ -57,6 +66,11 @@ class AppSettings {
 
   /// Added to every request unless the request sets the same name itself.
   final Map<String, String> defaultHeaders;
+
+  /// Optional per-app HTTP proxy for local interceptors like mitmproxy / Charles.
+  final bool proxyEnabled;
+  final String proxyHost;
+  final int proxyPort;
 
   final TimeStyle timeStyle;
 
@@ -75,6 +89,8 @@ class AppSettings {
     followRedirects: followRedirects,
     verifySsl: verifySsl,
     defaultHeaders: defaultHeaders,
+    proxyHost: proxyEnabled ? proxyHost : null,
+    proxyPort: proxyEnabled ? proxyPort : null,
   );
 
   /// The tone to render for a given platform brightness.
@@ -85,18 +101,26 @@ class AppSettings {
       ThemeMode.system => platform == Brightness.dark,
     };
     if (!dark) return Tone.light;
-    return trueBlack && family.hasAmoled ? Tone.amoled : Tone.dark;
+    return trueBlack ? Tone.amoled : Tone.dark;
   }
+
+  double get textScale =>
+      textSizeScales[(textSizeLevel - 1).clamp(0, textSizeScales.length - 1)];
 
   AppSettings copyWith({
     String? familyId,
     ThemeMode? themeMode,
     bool? trueBlack,
+    bool? expressiveColors,
+    int? textSizeLevel,
     bool? dynamicColor,
     int? timeoutSeconds,
     bool? followRedirects,
     bool? verifySsl,
     Map<String, String>? defaultHeaders,
+    bool? proxyEnabled,
+    String? proxyHost,
+    int? proxyPort,
     TimeStyle? timeStyle,
     int? historyDays,
     CodeLanguage? lastExportLanguage,
@@ -105,11 +129,16 @@ class AppSettings {
     familyId: familyId ?? this.familyId,
     themeMode: themeMode ?? this.themeMode,
     trueBlack: trueBlack ?? this.trueBlack,
+    expressiveColors: expressiveColors ?? this.expressiveColors,
+    textSizeLevel: textSizeLevel ?? this.textSizeLevel,
     dynamicColor: dynamicColor ?? this.dynamicColor,
     timeoutSeconds: timeoutSeconds ?? this.timeoutSeconds,
     followRedirects: followRedirects ?? this.followRedirects,
     verifySsl: verifySsl ?? this.verifySsl,
     defaultHeaders: defaultHeaders ?? this.defaultHeaders,
+    proxyEnabled: proxyEnabled ?? this.proxyEnabled,
+    proxyHost: proxyHost ?? this.proxyHost,
+    proxyPort: proxyPort ?? this.proxyPort,
     timeStyle: timeStyle ?? this.timeStyle,
     historyDays: historyDays ?? this.historyDays,
     lastExportLanguage: lastExportLanguage ?? this.lastExportLanguage,
@@ -119,11 +148,24 @@ class AppSettings {
   static const String kFamily = 'theme.family';
   static const String kMode = 'theme.mode';
   static const String kTrueBlack = 'theme.trueBlack';
+  static const String kExpressive = 'theme.expressive';
+  static const String kTextSizeLevel = 'text.sizeLevel';
   static const String kDynamic = 'theme.dynamic';
+
+  static const List<double> textSizeScales = <double>[
+    0.85,
+    0.925,
+    1.0,
+    1.15,
+    1.30,
+  ];
   static const String kTimeout = 'send.timeout';
   static const String kRedirects = 'send.redirects';
   static const String kSsl = 'send.ssl';
   static const String kHeaders = 'send.headers';
+  static const String kProxyEnabled = 'network.proxyEnabled';
+  static const String kProxyHost = 'network.proxyHost';
+  static const String kProxyPort = 'network.proxyPort';
   static const String kTimeStyle = 'time.style';
   static const String kHistoryDays = 'history.days';
   static const String kExportLanguage = 'export.language';
@@ -142,11 +184,16 @@ class AppSettings {
       orElse: () => ThemeMode.system,
     ),
     trueBlack: prefs.getBool(kTrueBlack) ?? false,
+    expressiveColors: prefs.getBool(kExpressive) ?? true,
+    textSizeLevel: (prefs.getInt(kTextSizeLevel) ?? 3).clamp(1, 5),
     dynamicColor: prefs.getBool(kDynamic) ?? false,
     timeoutSeconds: prefs.getInt(kTimeout) ?? 30,
     followRedirects: prefs.getBool(kRedirects) ?? true,
     verifySsl: prefs.getBool(kSsl) ?? true,
     defaultHeaders: _readHeaders(prefs.getString(kHeaders)),
+    proxyEnabled: prefs.getBool(kProxyEnabled) ?? false,
+    proxyHost: prefs.getString(kProxyHost) ?? '',
+    proxyPort: prefs.getInt(kProxyPort) ?? 8080,
     timeStyle: prefs.getString(kTimeStyle) == TimeStyle.absolute.name
         ? TimeStyle.absolute
         : TimeStyle.relative,
@@ -192,11 +239,23 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
     await _prefs.setString(AppSettings.kMode, mode.name);
+    await PlatformSurfaces.syncSplashTheme();
   }
 
   Future<void> setTrueBlack({required bool value}) async {
     state = state.copyWith(trueBlack: value);
     await _prefs.setBool(AppSettings.kTrueBlack, value);
+  }
+
+  Future<void> setExpressiveColors({required bool value}) async {
+    state = state.copyWith(expressiveColors: value);
+    await _prefs.setBool(AppSettings.kExpressive, value);
+  }
+
+  Future<void> setTextSizeLevel(int level) async {
+    final int clamped = level.clamp(1, 5);
+    state = state.copyWith(textSizeLevel: clamped);
+    await _prefs.setInt(AppSettings.kTextSizeLevel, clamped);
   }
 
   Future<void> setDynamicColor({required bool value}) async {
@@ -222,6 +281,23 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> setDefaultHeaders(Map<String, String> headers) async {
     state = state.copyWith(defaultHeaders: headers);
     await _prefs.setString(AppSettings.kHeaders, jsonEncode(headers));
+  }
+
+  Future<void> setProxy({
+    required bool enabled,
+    required String host,
+    required int port,
+  }) async {
+    final String cleanHost = host.trim();
+    final int safePort = port.clamp(1, 65535);
+    state = state.copyWith(
+      proxyEnabled: enabled,
+      proxyHost: cleanHost,
+      proxyPort: safePort,
+    );
+    await _prefs.setBool(AppSettings.kProxyEnabled, enabled);
+    await _prefs.setString(AppSettings.kProxyHost, cleanHost);
+    await _prefs.setInt(AppSettings.kProxyPort, safePort);
   }
 
   Future<void> setTimeStyle(TimeStyle style) async {

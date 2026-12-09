@@ -13,6 +13,7 @@ import '../../core/http/request_builder.dart';
 import '../../core/models/api_request.dart';
 import '../../core/models/api_response.dart';
 import '../../core/models/load_test.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palette.dart';
@@ -21,6 +22,7 @@ import '../../core/theme/typography.dart';
 import '../../core/util/format.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_header.dart';
+import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/cards.dart';
 import '../../core/widgets/chart_card.dart';
 import '../../core/widgets/chips.dart';
@@ -148,69 +150,47 @@ class _TestingScreenState extends ConsumerState<TestingScreen> {
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppHeader(title: 'Testing', onBack: () => context.pop()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.screen,
-                Space.xs,
-                Space.screen,
-                Space.md,
-              ),
-              child: SegmentedToggle<_Mode>(
-                options: const <(_Mode, String)>[
-                  (_Mode.assertions, 'Assertions'),
-                  (_Mode.load, 'Load'),
-                ],
-                selected: _mode,
-                onChanged: (_Mode value) => setState(() => _mode = value),
-              ),
-            ),
-            Expanded(
-              child: request == null
-                  ? const Delayed(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: Space.screen),
-                        child: RowGroup(children: <Widget>[SkeletonRow()]),
-                      ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.screen,
-                        0,
-                        Space.screen,
-                        Space.bottomSafe,
-                      ),
-                      children: <Widget>[
-                        _TargetCard(request: request, onTap: _pick),
-                        const SizedBox(height: Space.lg),
-                        // Assertions and Load occupy the same page below the
-                        // target, so the swap is a cross-fade.
-                        AppSwitcher(
-                          child: Column(
-                            key: ValueKey<String>(
-                              '${_mode.name}'
-                              '${_results == null ? '' : '-results'}'
-                              '${_load == null ? '' : '-load'}',
-                            ),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _mode == _Mode.assertions
-                                ? _assertionsBody(request, c)
-                                : _loadBody(request, c),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
+    return PageScaffold(
+      title: 'Testing',
+      above: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Space.screen,
+          0,
+          Space.screen,
+          Space.xs,
+        ),
+        child: SegmentedToggle<_Mode>(
+          options: const <(_Mode, String)>[
+            (_Mode.assertions, 'Assertions'),
+            (_Mode.load, 'Load'),
           ],
+          selected: _mode,
+          onChanged: (_Mode value) => setState(() => _mode = value),
         ),
       ),
-      backgroundColor: c.surface,
+      children: request == null
+          ? const <Widget>[
+              Delayed(child: RowGroup(children: <Widget>[SkeletonRow()])),
+            ]
+          : <Widget>[
+              _TargetCard(request: request, onTap: _pick),
+              const SizedBox(height: Space.lg),
+              // Assertions and Load occupy the same page below the target, so
+              // the swap is a cross-fade.
+              AppSwitcher(
+                child: Column(
+                  key: ValueKey<String>(
+                    '${_mode.name}'
+                    '${_results == null ? '' : '-results'}'
+                    '${_load == null ? '' : '-load'}',
+                  ),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _mode == _Mode.assertions
+                      ? _assertionsBody(request, c)
+                      : _loadBody(request, c),
+                ),
+              ),
+            ],
     );
   }
 
@@ -691,10 +671,12 @@ class _AssertionRow extends StatelessWidget {
     final AppColors c = context.colors;
     final bool failed = result != null && !result!.passed;
     final Color body = failed ? c.onDangerContainer : c.onSurface;
-    return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
-      enableFeedback: false,
-      onTap: onEdit,
+    return Pressable(
+      kind: PressKind.row,
+      child: InkWell(
+        enableFeedback: false,
+        splashFactory: NoSplash.splashFactory,
+        onTap: onEdit,
       child: Container(
         color: failed ? c.dangerContainer : null,
         padding: const EdgeInsets.only(left: Space.lg, right: Space.xs),
@@ -756,6 +738,7 @@ class _AssertionRow extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -768,14 +751,12 @@ class _AssertionRow extends StatelessWidget {
       );
     }
     if (result == null) {
-      return IconButton(
+      return AppIconButton(
         onPressed: onDelete,
-        icon: Icon(
-          Icons.more_vert_rounded,
-          size: IconSpec.size,
-          color: c.iconMuted,
-        ),
-        tooltip: 'Delete this assertion',
+        icon: Icons.more_vert_rounded,
+        semanticLabel: 'Delete this assertion',
+        filled: false,
+        tint: c.iconMuted,
       );
     }
     return Icon(

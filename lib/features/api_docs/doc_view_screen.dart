@@ -49,18 +49,23 @@ class _DocViewScreenState extends ConsumerState<DocViewScreen> {
       <String, GlobalKey<State<StatefulWidget>>>{};
   bool _exporting = false;
 
+  late final NavHidden _nav = ref.read(navHiddenProvider.notifier);
+
   @override
   void initState() {
     super.initState();
     // A document is a reading view, so the nav leaves while it is open.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(navHiddenProvider.notifier).set(hidden: true);
+      if (mounted) _nav.set(hidden: true);
     });
   }
 
   @override
   void dispose() {
     _scroll.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nav.set(hidden: false);
+    });
     super.dispose();
   }
 
@@ -102,107 +107,107 @@ class _DocViewScreenState extends ConsumerState<DocViewScreen> {
     );
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AppHeader(
-                  title: 'API docs',
-                  onBack: () => context.pop(),
-                  actions: <Widget>[
-                    Builder(
-                      builder: (BuildContext anchor) => AppIconButton(
-                        icon: Icons.toc_rounded,
-                        onPressed: () => _jumpTo(anchor, doc),
-                        semanticLabel: 'Jump to an endpoint',
-                      ),
-                    ),
-                  ],
+      backgroundColor: c.surface,
+      body: Stack(
+        children: <Widget>[
+          HeaderPage(
+            header: AppHeader(
+              title: 'API docs',
+              onBack: () => context.pop(),
+              actions: <Widget>[
+                Builder(
+                  builder: (BuildContext anchor) => AppIconButton(
+                    icon: Icons.toc_rounded,
+                    onPressed: () => _jumpTo(anchor, doc),
+                    semanticLabel: 'Jump to an endpoint',
+                  ),
                 ),
-                Expanded(
-                  child: doc.endpointCount == 0
-                      ? EmptyState(
+              ],
+            ),
+            body: doc.endpointCount == 0
+                ? CustomScrollView(
+                    slivers: <Widget>[
+                      HeaderPage.sliverGap(),
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: EmptyState(
                           icon: Icons.description_outlined,
                           title: 'Nothing to document',
                           message:
                               '${root.name} has no saved requests yet.',
                           topPadding: 40,
-                        )
-                      : ListView(
-                          controller: _scroll,
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.screen,
-                            Space.sm,
-                            Space.screen,
-                            120,
-                          ),
-                          children: <Widget>[
-                            Text(
-                              doc.title,
-                              style: AppType.display.copyWith(
-                                fontSize: 30,
-                                color: c.onSurface,
-                              ),
-                            ),
-                            if (doc.description.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: Space.sm),
-                              Text(
-                                doc.description,
-                                style: AppType.body.copyWith(
-                                  color: c.onSurface,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 6),
-                            Text(
-                              doc.summary,
-                              style: AppType.monoLabel.copyWith(
-                                color: c.onSurfaceVariant,
-                              ),
-                            ),
-                            for (final DocSection section in doc.sections) ...<Widget>[
-                              const SizedBox(height: Space.xxl),
-                              SectionHeader(
-                                label:
-                                    '${section.title} · ${section.endpoints.length}',
-                              ),
-                              for (final DocEndpoint endpoint
-                                  in section.endpoints) ...<Widget>[
-                                const SizedBox(height: Space.lg),
-                                _EndpointBlock(
-                                  key: _anchorFor(endpoint),
-                                  endpoint: endpoint,
-                                  env: env,
-                                ),
-                              ],
-                            ],
-                          ],
                         ),
-                ),
-              ],
-            ),
-            if (doc.endpointCount > 0)
-              Positioned(
-                left: Space.screen,
-                right: Space.screen,
-                bottom: Space.xl,
-                child: SafeArea(
-                  top: false,
-                  child: AppButton(
-                    label: _exporting ? 'Building…' : 'Export as PDF',
-                    icon: Icons.picture_as_pdf_rounded,
-                    fullWidth: true,
-                    onPressed: _exporting ? null : () => _export(doc, env),
+                      ),
+                    ],
+                  )
+                : ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.screen,
+                      0,
+                      Space.screen,
+                      120,
+                    ),
+                    children: <Widget>[
+                      HeaderPage.gap(),
+                      const SizedBox(height: Space.sm),
+                      Text(
+                        doc.title,
+                        style: AppType.display.copyWith(
+                          fontSize: 30,
+                          color: c.onSurface,
+                        ),
+                      ),
+                      if (doc.description.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: Space.sm),
+                        Text(
+                          doc.description,
+                          style: AppType.body.copyWith(color: c.onSurface),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                        doc.summary,
+                        style: AppType.monoLabel.copyWith(
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                      for (final DocSection section in doc.sections) ...<Widget>[
+                        const SizedBox(height: Space.xxl),
+                        SectionHeader(
+                          label:
+                              '${section.title} · ${section.endpoints.length}',
+                        ),
+                        for (final DocEndpoint endpoint
+                            in section.endpoints) ...<Widget>[
+                          const SizedBox(height: Space.lg),
+                          _EndpointBlock(
+                            key: _anchorFor(endpoint),
+                            endpoint: endpoint,
+                            env: env,
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
+          ),
+          if (doc.endpointCount > 0)
+            Positioned(
+              left: Space.screen,
+              right: Space.screen,
+              bottom: Space.xl,
+              child: SafeArea(
+                top: false,
+                child: AppButton(
+                  label: _exporting ? 'Building…' : 'Export as PDF',
+                  icon: Icons.picture_as_pdf_rounded,
+                  fullWidth: true,
+                  onPressed: _exporting ? null : () => _export(doc, env),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
-      backgroundColor: c.surface,
     );
   }
 

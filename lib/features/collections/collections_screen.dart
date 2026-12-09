@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/nav_shell.dart' show NavShell;
 import '../../core/db/collections_repository.dart';
 import '../../core/http/curl_parser.dart';
 import '../../core/models/api_request.dart';
 import '../../core/models/folder.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,6 +19,8 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../core/util/format.dart';
 import '../../core/util/ids.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_header.dart';
 import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/app_menu.dart';
@@ -26,11 +30,12 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/states.dart';
 import '../workspace/open_requests_sheet.dart';
+import '../workspace/paste_curl_sheet.dart';
 import '../workspace/workspace_controller.dart';
 import 'folder_sheet.dart';
 
-/// Board 01. The Open strip stands in for the desktop tab bar, folders below
-/// it, and New request floats where a centre nav action would have been.
+/// Folders destination (Tab 3): Open tabs strip and hierarchical folders and
+/// requests, with creation actions in the overflow menu and empty state.
 class CollectionsScreen extends ConsumerStatefulWidget {
   const CollectionsScreen({super.key});
 
@@ -39,15 +44,98 @@ class CollectionsScreen extends ConsumerStatefulWidget {
 }
 
 class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
-  /// Which folders are open. Kept in the widget: it is view state for one
-  /// screen and does not belong in the database.
   final Set<String> _expanded = <String>{};
 
   void _openWorkspace() => context.push(Routes.workspace);
 
-  void _newRequest() {
-    ref.read(workspaceProvider.notifier).openBlank();
+  void _newRequest({String? folderId}) {
+    ref.read(workspaceProvider.notifier).openBlank(folderId: folderId);
     _openWorkspace();
+  }
+
+  String? _inferredSingleExpandedFolder(List<Folder> folders) {
+    if (_expanded.length != 1) return null;
+    final String candidate = _expanded.single;
+    return folders.any((Folder f) => f.id == candidate) ? candidate : null;
+  }
+
+  Widget _emptyActions(List<Folder> folderList) => Padding(
+    padding: const EdgeInsets.only(top: Space.xs),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      spacing: Space.sm,
+      runSpacing: Space.xs,
+      children: <Widget>[
+        AppButton(
+          label: 'Add folder',
+          icon: Icons.create_new_folder_outlined,
+          type: AppButtonType.text,
+          compact: true,
+          onPressed: () => showFolderSheet(context, ref),
+        ),
+        AppButton(
+          label: 'Add request',
+          icon: Icons.add_rounded,
+          type: AppButtonType.text,
+          compact: true,
+          onPressed: () => _newRequest(
+            folderId: _inferredSingleExpandedFolder(folderList),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _folderActions(Folder folder, List<ApiRequest> ownRequests) async {
+    final String? action = await showAppMenu<String>(
+      context: context,
+      entries: const <AppMenuEntry<String>>[
+        AppMenuEntry<String>(
+          value: 'add_request',
+          label: 'New request in folder',
+          icon: Icons.add_rounded,
+        ),
+        AppMenuEntry<String>(
+          value: 'add_subfolder',
+          label: 'New subfolder',
+          icon: Icons.create_new_folder_outlined,
+        ),
+        AppMenuEntry<String>(
+          value: 'rename',
+          label: 'Rename folder',
+          icon: Icons.edit_outlined,
+        ),
+        AppMenuEntry<String>.divider(),
+        AppMenuEntry<String>(
+          value: 'delete',
+          label: 'Delete folder',
+          icon: Icons.delete_outline_rounded,
+          danger: true,
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'add_request':
+        _newRequest(folderId: folder.id);
+      case 'add_subfolder':
+        setState(() => _expanded.add(folder.id));
+        await showFolderSheet(context, ref, parentId: folder.id);
+      case 'rename':
+        await showFolderSheet(context, ref, existing: folder);
+      case 'delete':
+        final bool ok = await confirmDialog(
+          context,
+          title: 'Delete "${folder.name}"?',
+          message: ownRequests.isEmpty
+              ? 'This folder will be removed.'
+              : 'This folder and its ${ownRequests.length} request(s) inside will be removed.',
+          confirmLabel: 'Delete',
+        );
+        if (ok) {
+          await ref.read(collectionsRepositoryProvider).deleteFolder(folder.id);
+        }
+    }
   }
 
   @override
@@ -59,91 +147,107 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     final List<Folder> folderList = folders.value ?? const <Folder>[];
     final List<ApiRequest> requestList = requests.value ?? const <ApiRequest>[];
     final bool loading = folders.isLoading || requests.isLoading;
-    // An open request counts: a draft from Explore or a cURL paste has nowhere
-    // else to be listed, and showing the first-run state over the top of one
-    // loses it.
-    final bool empty =
+    final bool emptyAll =
         !loading &&
         folderList.isEmpty &&
         requestList.isEmpty &&
         workspace.tabs.isEmpty;
+    final bool emptyLibraryOnly =
+        !loading &&
+        folderList.isEmpty &&
+        requestList.isEmpty &&
+        workspace.tabs.isNotEmpty;
+    final bool inShell =
+        context.findAncestorWidgetOfExactType<NavShell>() != null;
+    final bool pushedRoute =
+        !inShell &&
+        (GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop());
+    final double bottomInset = MediaQuery.paddingOf(context).bottom;
+    final double navReserve = pushedRoute
+        ? bottomInset
+        : bottomInset + NavSpec.bottom + NavSpec.height;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CollapseOnScroll(
-          builder: (BuildContext context, bool collapsed) => Stack(
-            children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  AppHeader(
-                    title: 'Folders',
-                    collapsed: collapsed,
-                    actions: <Widget>[
-                      if (!empty) ...<Widget>[
-                        AppIconButton(
-                          icon: Icons.create_new_folder_rounded,
-                          onPressed: () => showFolderSheet(context, ref),
-                          semanticLabel: 'New folder',
-                        ),
-                      ],
-                      Builder(
-                        builder: (BuildContext anchor) => AppIconButton(
-                          icon: Icons.more_horiz_rounded,
-                          onPressed: () => _overflow(anchor),
-                          semanticLabel: 'More options',
-                        ),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: empty
-                        ? EmptyState(
+      body: HeaderPage(
+        header: AppHeader(
+          title: 'Folders',
+          onBack: pushedRoute ? () => context.pop() : null,
+          actions: <Widget>[
+            Builder(
+              builder: (BuildContext anchor) => AppIconButton(
+                icon: Icons.more_horiz_rounded,
+                onPressed: () => _overflow(anchor),
+                semanticLabel: 'More options',
+              ),
+            ),
+          ],
+        ),
+        body: emptyAll
+            ? CustomScrollView(
+                slivers: <Widget>[
+                  HeaderPage.sliverGap(),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Builder(
+                      builder: (BuildContext ctx) {
+                        // Compensate top header gap on bottom so the empty
+                        // block sits centered between top of screen and top
+                        // of the bottom navigation bar.
+                        final double headerH = HeaderPage.insetOf(ctx);
+                        return Container(
+                          alignment: Alignment.center,
+                          padding: EdgeInsets.only(bottom: navReserve + headerH),
+                          child: EmptyState(
                             icon: Icons.folder_open_rounded,
-                            title: 'No requests yet',
-                            message: 'Create one or explore public APIs.',
-                            primaryLabel: 'New request',
-                            onPrimary: _newRequest,
-                            secondaryLabel: 'Explore APIs',
-                            secondaryIcon: Icons.explore_outlined,
-                            onSecondary: () => context.go(Routes.explore),
-                          )
-                        : _Body(
-                            folders: folderList,
-                            requests: requestList,
-                            workspace: workspace,
-                            expanded: _expanded,
-                            loading: loading,
-                            onToggleFolder: (String id) => setState(
-                              () => _expanded.contains(id)
-                                  ? _expanded.remove(id)
-                                  : _expanded.add(id),
-                            ),
-                            onOpenRequest: (ApiRequest r) {
-                              ref.read(workspaceProvider.notifier).open(r);
-                              _openWorkspace();
-                            },
-                            onFocusTab: (String id) {
-                              ref.read(workspaceProvider.notifier).focusId(id);
-                              _openWorkspace();
-                            },
-                            onCloseTab: (String id) =>
-                                ref.read(workspaceProvider.notifier).close(id),
-                            onShowOpen: () =>
-                                showOpenRequestsSheet(context, ref),
+                            title: 'No folders or requests yet',
+                            message:
+                                'Create a folder or add a request to start '
+                                'organizing your APIs.',
+                            centered: true,
+                            footer: _emptyActions(folderList),
                           ),
+                        );
+                      },
+                    ),
                   ),
                 ],
+              )
+            : _Body(
+                folders: folderList,
+                requests: requestList,
+                workspace: workspace,
+                expanded: _expanded,
+                loading: loading,
+                emptyLibraryOnly: emptyLibraryOnly,
+                navReserve: navReserve,
+                emptyFooter: _emptyActions(folderList),
+                onToggleFolder: (String id) => setState(
+                  () => _expanded.contains(id)
+                      ? _expanded.remove(id)
+                      : _expanded.add(id),
+                ),
+                onNewRequestInFolder: (String folderId) =>
+                    _newRequest(folderId: folderId),
+                onFolderLongPress: _folderActions,
+                onOpenRequest: (ApiRequest r) {
+                  ref.read(workspaceProvider.notifier).open(r);
+                  _openWorkspace();
+                },
+                onFocusTab: (String id) {
+                  ref.read(workspaceProvider.notifier).focusId(id);
+                  _openWorkspace();
+                },
+                onCloseTab: (String id) =>
+                    ref.read(workspaceProvider.notifier).close(id),
+                onShowOpen: () => showOpenRequestsSheet(context, ref),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
 
   Future<void> _overflow(BuildContext anchor) async {
+    final List<Folder> folderList =
+        ref.read(foldersProvider).value ?? const <Folder>[];
     final String? choice = await showAppMenu<String>(
       context: anchor,
       entries: const <AppMenuEntry<String>>[
@@ -151,6 +255,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
           value: 'new',
           label: 'New request',
           icon: Icons.add_rounded,
+        ),
+        AppMenuEntry<String>(
+          value: 'folder',
+          label: 'New folder',
+          icon: Icons.create_new_folder_outlined,
         ),
         AppMenuEntry<String>(
           value: 'curl',
@@ -167,9 +276,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     if (!mounted) return;
     switch (choice) {
       case 'new':
-        _newRequest();
+        _newRequest(folderId: _inferredSingleExpandedFolder(folderList));
+      case 'folder':
+        await showFolderSheet(context, ref);
       case 'curl':
-        await pasteCurlIntoWorkspace(context, ref);
+        await showPasteCurlSheet(context, ref);
       case 'docs':
         if (mounted) await context.push(Routes.apiDocs);
     }
@@ -183,7 +294,12 @@ class _Body extends StatelessWidget {
     required this.workspace,
     required this.expanded,
     required this.loading,
+    required this.emptyLibraryOnly,
+    required this.navReserve,
+    required this.emptyFooter,
     required this.onToggleFolder,
+    required this.onNewRequestInFolder,
+    required this.onFolderLongPress,
     required this.onOpenRequest,
     required this.onFocusTab,
     required this.onCloseTab,
@@ -195,7 +311,12 @@ class _Body extends StatelessWidget {
   final WorkspaceState workspace;
   final Set<String> expanded;
   final bool loading;
+  final bool emptyLibraryOnly;
+  final double navReserve;
+  final Widget emptyFooter;
   final ValueChanged<String> onToggleFolder;
+  final ValueChanged<String> onNewRequestInFolder;
+  final Future<void> Function(Folder, List<ApiRequest>) onFolderLongPress;
   final ValueChanged<ApiRequest> onOpenRequest;
   final ValueChanged<String> onFocusTab;
   final ValueChanged<String> onCloseTab;
@@ -203,7 +324,6 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // One pass over each list, then every row below is a map lookup.
     final FolderIndex index = FolderIndex.of(folders, requests);
     final List<Folder> top = index.roots;
     final List<ApiRequest> unfiled = index.unfiled;
@@ -211,6 +331,7 @@ class _Body extends StatelessWidget {
 
     return CustomScrollView(
       slivers: <Widget>[
+        HeaderPage.sliverGap(),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             Space.screen,
@@ -255,59 +376,78 @@ class _Body extends StatelessWidget {
             ),
           ),
         ),
-        // Lazy from here: a long list of saved requests used to be built in
-        // full on every emission of the folders and requests streams.
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-          sliver: SliverRowGroup(
-            itemCount: unfiled.length,
-            itemBuilder: (BuildContext context, int i) => _RequestRow(
-              request: unfiled[i],
-              onTap: () => onOpenRequest(unfiled[i]),
+        if (emptyLibraryOnly)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Container(
+              alignment: Alignment.center,
+              padding: EdgeInsets.only(bottom: navReserve),
+              child: EmptyState(
+                icon: Icons.folder_open_rounded,
+                title: 'No folders or requests saved yet',
+                message:
+                    'Create a folder or add a request to save and organize '
+                    'your APIs.',
+                centered: true,
+                footer: emptyFooter,
+              ),
             ),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            Space.screen,
-            unfiled.isEmpty ? 0 : Space.section,
-            Space.screen,
-            0,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: top.isEmpty
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      SectionHeader(
-                        label: 'Folders · ${top.length}',
-                        note: 'tap to open',
-                      ),
-                      const SizedBox(height: Space.row),
-                    ],
-                  ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-          sliver: SliverList.builder(
-            itemCount: top.length,
-            itemBuilder: (BuildContext context, int i) => Padding(
-              padding: const EdgeInsets.only(bottom: Space.row),
-              child: _FolderBlock(
-                folder: top[i],
-                index: index,
-                expanded: expanded,
-                onToggle: onToggleFolder,
-                onOpenRequest: onOpenRequest,
+          )
+        else ...<Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+            sliver: SliverRowGroup(
+              itemCount: unfiled.length,
+              itemBuilder: (BuildContext context, int i) => _RequestRow(
+                request: unfiled[i],
+                onTap: () => onOpenRequest(unfiled[i]),
               ),
             ),
           ),
-        ),
-        const SliverToBoxAdapter(
-          child: SizedBox(height: Space.bottomSafe + 56),
-        ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              Space.screen,
+              unfiled.isEmpty ? 0 : Space.section,
+              Space.screen,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: top.isEmpty
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SectionHeader(
+                          label: 'Folders · ${top.length}',
+                          note: 'tap to open',
+                        ),
+                        const SizedBox(height: Space.row),
+                      ],
+                    ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+            sliver: SliverList.builder(
+              itemCount: top.length,
+              itemBuilder: (BuildContext context, int i) => Padding(
+                padding: const EdgeInsets.only(bottom: Space.row),
+                child: _FolderBlock(
+                  folder: top[i],
+                  index: index,
+                  expanded: expanded,
+                  onToggle: onToggleFolder,
+                  onNewRequestInFolder: onNewRequestInFolder,
+                  onLongPressFolder: onFolderLongPress,
+                  onOpenRequest: onOpenRequest,
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: navReserve + Space.xl),
+          ),
+        ],
       ],
     );
   }
@@ -321,6 +461,8 @@ class _FolderBlock extends StatelessWidget {
     required this.index,
     required this.expanded,
     required this.onToggle,
+    required this.onNewRequestInFolder,
+    required this.onLongPressFolder,
     required this.onOpenRequest,
   });
 
@@ -328,6 +470,8 @@ class _FolderBlock extends StatelessWidget {
   final FolderIndex index;
   final Set<String> expanded;
   final ValueChanged<String> onToggle;
+  final ValueChanged<String> onNewRequestInFolder;
+  final Future<void> Function(Folder, List<ApiRequest>) onLongPressFolder;
   final ValueChanged<ApiRequest> onOpenRequest;
 
   @override
@@ -347,43 +491,76 @@ class _FolderBlock extends StatelessWidget {
         color: open ? c.accent : c.iconMuted,
         fill: open ? 1 : 0,
       ),
-      trailing: Icon(
-        open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-        size: IconSpec.size,
-        color: c.iconMuted,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          AppIconButton(
+            icon: Icons.add_rounded,
+            filled: false,
+            tint: c.accent,
+            semanticLabel: 'New request in ${folder.name}',
+            onPressed: () => onNewRequestInFolder(folder.id),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: Space.sm),
+            child: ChevronTurn(
+              expanded: open,
+              openDegrees: 180,
+              color: c.iconMuted,
+            ),
+          ),
+        ],
       ),
       onTap: () => onToggle(folder.id),
+      onLongPress: () => onLongPressFolder(folder, own),
     );
 
-    if (!open) return RowGroup(children: <Widget>[head]);
     return RowGroup(
       children: <Widget>[
         head,
-        for (final Folder child in children)
-          _SubfolderRow(
-            folder: child,
-            index: index,
-            expanded: expanded,
-            onToggle: onToggle,
-            onOpenRequest: onOpenRequest,
+        ExpandCollapse(
+          expanded: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (final Folder child in children)
+                _SubfolderRow(
+                  folder: child,
+                  index: index,
+                  expanded: expanded,
+                  onToggle: onToggle,
+                  onNewRequestInFolder: onNewRequestInFolder,
+                  onLongPressFolder: onLongPressFolder,
+                  onOpenRequest: onOpenRequest,
+                ),
+              for (final ApiRequest r in own)
+                _RequestRow(
+                  request: r,
+                  indent: Space.lg,
+                  onTap: () => onOpenRequest(r),
+                ),
+              if (own.isEmpty && children.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.lg,
+                    Space.md,
+                    Space.lg,
+                    Space.xs,
+                  ),
+                  child: Text(
+                    'Nothing in here yet.',
+                    style: AppType.bodyMedium.copyWith(
+                      color: c.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              AddRowButton(
+                label: 'Add request in ${folder.name}',
+                onPressed: () => onNewRequestInFolder(folder.id),
+              ),
+            ],
           ),
-        for (final ApiRequest r in own)
-          _RequestRow(
-            request: r,
-            indent: Space.lg,
-            onTap: () => onOpenRequest(r),
-          ),
-        if (own.isEmpty && children.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.lg,
-              vertical: 14,
-            ),
-            child: Text(
-              'Nothing in here yet.',
-              style: AppType.bodyMedium.copyWith(color: c.onSurfaceVariant),
-            ),
-          ),
+        ),
       ],
     );
   }
@@ -397,6 +574,8 @@ class _SubfolderRow extends StatelessWidget {
     required this.index,
     required this.expanded,
     required this.onToggle,
+    required this.onNewRequestInFolder,
+    required this.onLongPressFolder,
     required this.onOpenRequest,
   });
 
@@ -404,12 +583,15 @@ class _SubfolderRow extends StatelessWidget {
   final FolderIndex index;
   final Set<String> expanded;
   final ValueChanged<String> onToggle;
+  final ValueChanged<String> onNewRequestInFolder;
+  final Future<void> Function(Folder, List<ApiRequest>) onLongPressFolder;
   final ValueChanged<ApiRequest> onOpenRequest;
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     final bool open = expanded.contains(folder.id);
+    final List<ApiRequest> own = index.requestsOf(folder.id);
     final int count = index.totalIn(folder.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -423,26 +605,53 @@ class _SubfolderRow extends StatelessWidget {
             size: IconSpec.size,
             color: c.iconMuted,
           ),
-          trailing: Icon(
-            open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-            size: IconSpec.size,
-            color: c.iconMuted,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AppIconButton(
+                icon: Icons.add_rounded,
+                filled: false,
+                tint: c.accent,
+                semanticLabel: 'New request in ${folder.name}',
+                onPressed: () => onNewRequestInFolder(folder.id),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: Space.sm),
+                child: ChevronTurn(
+                  expanded: open,
+                  openDegrees: 180,
+                  color: c.iconMuted,
+                ),
+              ),
+            ],
           ),
           onTap: () => onToggle(folder.id),
+          onLongPress: () => onLongPressFolder(folder, own),
         ),
-        if (open)
-          for (final ApiRequest r in index.requestsOf(folder.id))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Divider(color: c.divider, height: 1),
-                _RequestRow(
-                  request: r,
-                  indent: Space.xxl,
-                  onTap: () => onOpenRequest(r),
+        ExpandCollapse(
+          expanded: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (final ApiRequest r in own)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Divider(color: c.divider, height: 1),
+                    _RequestRow(
+                      request: r,
+                      indent: Space.xxl,
+                      onTap: () => onOpenRequest(r),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              AddRowButton(
+                label: 'Add request in ${folder.name}',
+                onPressed: () => onNewRequestInFolder(folder.id),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -462,9 +671,8 @@ class _RequestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
-      enableFeedback: false,
+    return Pressable(
+      kind: PressKind.row,
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.fromLTRB(Space.lg + indent, 11, Space.lg, 11),

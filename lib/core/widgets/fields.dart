@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'app_icon_button.dart';
+import 'cards.dart';
 
 /// A labelled text field: a 12dp label, then a 56dp well that takes a 2dp
 /// `primary` border while it is focused (board 2.10).
@@ -129,13 +131,15 @@ class _LabelledFieldState extends State<LabelledField> {
 
 /// The pill search field: 52dp, `surfaceContainer`, a leading glyph and a
 /// clear button once there is something to clear.
-class SearchField extends StatelessWidget {
+class SearchField extends StatefulWidget {
   const SearchField({
     required this.controller,
-    required this.hint,
+    this.hint = 'Search',
     this.focusNode,
     this.onChanged,
+    this.onSubmitted,
     this.autofocus = false,
+    this.inHeaderPill = false,
     super.key,
   });
 
@@ -143,67 +147,100 @@ class SearchField extends StatelessWidget {
   final String hint;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final bool autofocus;
+
+  /// True when nested directly inside [HeaderSearchBar] so the surrounding
+  /// animated pill owns the surface, height, and border.
+  final bool inHeaderPill;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  FocusNode? _ownFocus;
+
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+
+  @override
+  void dispose() {
+    _ownFocus?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
+    final FocusNode focus = _focus;
     return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
-      builder: (BuildContext context, TextEditingValue value, Widget? _) =>
-          Container(
-            height: 52,
-            padding: const EdgeInsets.only(left: 18, right: Space.xs),
-            decoration: BoxDecoration(
-              color: c.surfaceContainer,
-              borderRadius: Radii.fullR,
-              border: Border.all(
-                color: value.text.isEmpty ? c.outline : c.primary,
-                width: value.text.isEmpty ? 1 : 2,
-              ),
-            ),
-            child: Row(
-              spacing: Space.md,
-              children: <Widget>[
-                Icon(
-                  Icons.search_rounded,
-                  size: IconSpec.size,
-                  color: c.iconMuted,
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    autofocus: autofocus,
-                    onChanged: onChanged,
-                    textInputAction: TextInputAction.search,
-                    style: AppType.body.copyWith(color: c.onSurface),
-                    cursorColor: c.primary,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      hintText: hint,
-                      hintStyle: AppType.body.copyWith(
-                        color: c.onSurfaceMuted,
+      valueListenable: widget.controller,
+      builder: (BuildContext context, TextEditingValue value, Widget? _) {
+        final Widget fieldRow = GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: focus.requestFocus,
+          child: SizedBox(
+            height: widget.inHeaderPill ? 48 : 52,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 18, right: Space.xs),
+              child: Row(
+                spacing: Space.md,
+                children: <Widget>[
+                  Icon(
+                    Icons.search_rounded,
+                    size: IconSpec.size,
+                    color: c.iconMuted,
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: focus,
+                      autofocus: widget.autofocus,
+                      onChanged: widget.onChanged,
+                      onSubmitted: widget.onSubmitted,
+                      textInputAction: TextInputAction.search,
+                      style: AppType.body.copyWith(color: c.onSurface),
+                      cursorColor: c.primary,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: widget.hint,
+                        hintStyle: AppType.body.copyWith(
+                          color: c.onSurfaceMuted,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (value.text.isNotEmpty)
-                  AppIconButton(
-                    icon: Icons.close_rounded,
-                    onPressed: () {
-                      controller.clear();
-                      onChanged?.call('');
-                    },
-                    semanticLabel: 'Clear search',
-                    filled: false,
-                    size: IconSpec.navTarget,
-                  ),
-              ],
+                  if (value.text.isNotEmpty)
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      onPressed: () {
+                        widget.controller.clear();
+                        widget.onChanged?.call('');
+                      },
+                      semanticLabel: 'Clear search',
+                      filled: false,
+                      size: IconSpec.navTarget,
+                    ),
+                ],
+              ),
             ),
           ),
+        );
+        if (widget.inHeaderPill) return fieldRow;
+        return Container(
+          decoration: BoxDecoration(
+            color: c.surfaceContainer,
+            borderRadius: Radii.fullR,
+            border: Border.all(
+              color: value.text.isEmpty ? c.outline : c.primary,
+              width: value.text.isEmpty ? 1 : 2,
+            ),
+          ),
+          child: fieldRow,
+        );
+      },
     );
   }
 }
@@ -319,17 +356,28 @@ class SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
       enableFeedback: false,
-      onTap: () => onChanged(!value),
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      customBorder: const InsetRowBorder(4, BorderRadius.all(Radius.circular(16))),
+      overlayColor: rowPressedLayer(c),
+      onTap: () {
+        AppHaptics.tick();
+        onChanged(!value);
+      },
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.only(left: Space.lg, right: Space.md),
+        constraints: BoxConstraints(
+          minHeight: note != null || icon != null ? 72 : 56,
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.md,
+          Space.md,
+        ),
         child: Row(
-          spacing: 13,
+          spacing: Space.md,
           children: <Widget>[
-            if (icon != null)
-              Icon(icon, size: IconSpec.small, color: c.icon),
+            if (icon != null) AppIconTile(icon: icon!),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -350,7 +398,13 @@ class SwitchRow extends StatelessWidget {
                 ],
               ),
             ),
-            Switch.adaptive(value: value, onChanged: onChanged),
+            Switch(
+              value: value,
+              onChanged: (bool next) {
+                AppHaptics.tick();
+                onChanged(next);
+              },
+            ),
           ],
         ),
       ),
