@@ -49,18 +49,23 @@ class _DocViewScreenState extends ConsumerState<DocViewScreen> {
       <String, GlobalKey<State<StatefulWidget>>>{};
   bool _exporting = false;
 
+  late final NavHidden _nav = ref.read(navHiddenProvider.notifier);
+
   @override
   void initState() {
     super.initState();
     // A document is a reading view, so the nav leaves while it is open.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(navHiddenProvider.notifier).set(hidden: true);
+      if (mounted) _nav.set(hidden: true);
     });
   }
 
   @override
   void dispose() {
     _scroll.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nav.set(hidden: false);
+    });
     super.dispose();
   }
 

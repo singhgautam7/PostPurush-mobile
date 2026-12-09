@@ -1,6 +1,6 @@
 # Privacy Policy for PostPurush
 
-**Last updated:** 30 September 2026
+**Last updated:** 9 December 2026
 
 **Developer:** Gautam Rajeev Singh
 **Application:** PostPurush for Android, a local-first API client
@@ -22,18 +22,16 @@ does use the network, and this policy is specific about what that means.
 
 ## 2. Network use
 
-PostPurush makes exactly three kinds of outbound connection, and all three are ones you
-start:
+PostPurush makes outbound connections only when you explicitly start one:
 
 | When | What is sent | Where |
 | :--- | :--- | :--- |
-| You press Send, or run an assertion or load test | The request you composed: its URL, method, headers, query and body, with `{{variable}}` placeholders filled in from the environment you chose | The server whose URL you typed |
+| You press Send, or run an assertion or load test | The request you composed: its URL, method, headers, query and body, with `{{variable}}` placeholders filled in from the environment you chose (routed via any HTTP proxy you configured) | The server (or local proxy) you specified |
+| You tap Run Speed Test or Inspect Host in Network & Speed | Throughput payload tests to Cloudflare's public speed endpoint (`speed.cloudflare.com`), or a DNS lookup / TLS socket handshake to the host you entered | `speed.cloudflare.com` or the host you typed |
 | You tap a documentation link in Explore or About | Nothing but the request for that page | The site the link points to, opened in your browser |
-| You use Share | The text you chose to share | The app you pick in the Android share sheet |
+| You use Share or Export | The text or backup file you chose to share or save | The app or folder you pick in Android |
 
-Nothing else leaves the device. PostPurush does not check for updates, does not fetch a
-remote configuration, does not report errors, and does not send a heartbeat. The Explore
-catalogue of public APIs is bundled inside the app and works offline.
+Nothing else leaves the device. PostPurush does not check for updates, does not run background speed tests, does not fetch remote configuration, and does not send a heartbeat. Both the Explore catalogue and Dev Tools (JWT Decoder, JSON formatter, codecs, hashes) run completely offline.
 
 You are sending requests to third-party servers of your own choosing. Those servers see
 your request and your IP address, and they operate under their own policies. PostPurush has
@@ -79,9 +77,10 @@ include the app's local data in your device backup, according to your Android se
 
 | Permission | Purpose |
 | :--- | :--- |
-| `android.permission.INTERNET` | To send the API requests you compose. This is the app's core function. |
+| `android.permission.INTERNET` | To send the API requests you compose and user-triggered Speed Test / DNS / TLS checks. |
+| `android.permission.ACCESS_NETWORK_STATE` | To read local transport and network interface state (Wi-Fi vs cellular) in Network & Speed without transmitting data. |
 
-No other permission is requested.
+No storage, location, camera, microphone, or notification permission is requested. Backup export and import use Android's system file picker.
 
 ## 6. Certificate verification
 
@@ -96,8 +95,9 @@ PostPurush integrates with no third-party analytics, advertising network or data
 
 It uses open-source Flutter and Dart libraries that run entirely on the device: `dio` for
 HTTP, `drift` and `sqlite3` for local storage, `dynamic_color` for Material You theming,
-`pdf` and `printing` for document export, and `share_plus` and `url_launcher` to hand
-content to other apps you choose. None of them reports to us or to anyone else.
+`file_picker` for user-selected backup files, `pdf` and `printing` for document export,
+and `share_plus` and `url_launcher` to hand content to other apps you choose. None of them
+reports to us or to anyone else.
 
 ## 8. Children
 

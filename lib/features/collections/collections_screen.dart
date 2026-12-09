@@ -9,6 +9,7 @@ import '../../core/db/collections_repository.dart';
 import '../../core/http/curl_parser.dart';
 import '../../core/models/api_request.dart';
 import '../../core/models/folder.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -26,6 +27,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/states.dart';
 import '../workspace/open_requests_sheet.dart';
+import '../workspace/paste_curl_sheet.dart';
 import '../workspace/workspace_controller.dart';
 import 'folder_sheet.dart';
 
@@ -69,76 +71,74 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
         workspace.tabs.isEmpty;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: CollapseOnScroll(
-          builder: (BuildContext context, bool collapsed) => Stack(
-            children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  AppHeader(
-                    title: 'Folders',
-                    collapsed: collapsed,
-                    actions: <Widget>[
-                      if (!empty) ...<Widget>[
-                        AppIconButton(
-                          icon: Icons.create_new_folder_rounded,
-                          onPressed: () => showFolderSheet(context, ref),
-                          semanticLabel: 'New folder',
-                        ),
-                      ],
-                      Builder(
-                        builder: (BuildContext anchor) => AppIconButton(
-                          icon: Icons.more_horiz_rounded,
-                          onPressed: () => _overflow(anchor),
-                          semanticLabel: 'More options',
-                        ),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: empty
-                        ? EmptyState(
-                            icon: Icons.folder_open_rounded,
-                            title: 'No requests yet',
-                            message: 'Create one or explore public APIs.',
-                            primaryLabel: 'New request',
-                            onPrimary: _newRequest,
-                            secondaryLabel: 'Explore APIs',
-                            secondaryIcon: Icons.explore_outlined,
-                            onSecondary: () => context.go(Routes.explore),
-                          )
-                        : _Body(
-                            folders: folderList,
-                            requests: requestList,
-                            workspace: workspace,
-                            expanded: _expanded,
-                            loading: loading,
-                            onToggleFolder: (String id) => setState(
-                              () => _expanded.contains(id)
-                                  ? _expanded.remove(id)
-                                  : _expanded.add(id),
-                            ),
-                            onOpenRequest: (ApiRequest r) {
-                              ref.read(workspaceProvider.notifier).open(r);
-                              _openWorkspace();
-                            },
-                            onFocusTab: (String id) {
-                              ref.read(workspaceProvider.notifier).focusId(id);
-                              _openWorkspace();
-                            },
-                            onCloseTab: (String id) =>
-                                ref.read(workspaceProvider.notifier).close(id),
-                            onShowOpen: () =>
-                                showOpenRequestsSheet(context, ref),
-                          ),
+      body: HeaderPage(
+        header: AppHeader(
+          title: 'Folders',
+          onBack: context.canPop() ? () => context.pop() : null,
+          actions: <Widget>[
+            AppIconButton(
+              icon: Icons.content_paste_rounded,
+              onPressed: () => showPasteCurlSheet(context, ref),
+              semanticLabel: 'Paste cURL',
+            ),
+            if (!empty)
+              AppIconButton(
+                icon: Icons.create_new_folder_rounded,
+                onPressed: () => showFolderSheet(context, ref),
+                semanticLabel: 'New folder',
+              ),
+            Builder(
+              builder: (BuildContext anchor) => AppIconButton(
+                icon: Icons.more_horiz_rounded,
+                onPressed: () => _overflow(anchor),
+                semanticLabel: 'More options',
+              ),
+            ),
+          ],
+        ),
+        body: empty
+            ? CustomScrollView(
+                slivers: <Widget>[
+                  HeaderPage.sliverGap(),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.folder_open_rounded,
+                      title: 'No requests yet',
+                      message:
+                          'Create one, paste cURL, or explore public APIs.',
+                      primaryLabel: 'New request',
+                      onPrimary: _newRequest,
+                      secondaryLabel: 'Explore APIs',
+                      secondaryIcon: Icons.explore_outlined,
+                      onSecondary: () => context.go(Routes.explore),
+                    ),
                   ),
                 ],
+              )
+            : _Body(
+                folders: folderList,
+                requests: requestList,
+                workspace: workspace,
+                expanded: _expanded,
+                loading: loading,
+                onToggleFolder: (String id) => setState(
+                  () => _expanded.contains(id)
+                      ? _expanded.remove(id)
+                      : _expanded.add(id),
+                ),
+                onOpenRequest: (ApiRequest r) {
+                  ref.read(workspaceProvider.notifier).open(r);
+                  _openWorkspace();
+                },
+                onFocusTab: (String id) {
+                  ref.read(workspaceProvider.notifier).focusId(id);
+                  _openWorkspace();
+                },
+                onCloseTab: (String id) =>
+                    ref.read(workspaceProvider.notifier).close(id),
+                onShowOpen: () => showOpenRequestsSheet(context, ref),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -151,6 +151,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
           value: 'new',
           label: 'New request',
           icon: Icons.add_rounded,
+        ),
+        AppMenuEntry<String>(
+          value: 'folder',
+          label: 'New folder',
+          icon: Icons.create_new_folder_outlined,
         ),
         AppMenuEntry<String>(
           value: 'curl',
@@ -168,8 +173,10 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     switch (choice) {
       case 'new':
         _newRequest();
+      case 'folder':
+        await showFolderSheet(context, ref);
       case 'curl':
-        await pasteCurlIntoWorkspace(context, ref);
+        await showPasteCurlSheet(context, ref);
       case 'docs':
         if (mounted) await context.push(Routes.apiDocs);
     }
@@ -211,6 +218,7 @@ class _Body extends StatelessWidget {
 
     return CustomScrollView(
       slivers: <Widget>[
+        HeaderPage.sliverGap(),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             Space.screen,
@@ -347,43 +355,52 @@ class _FolderBlock extends StatelessWidget {
         color: open ? c.accent : c.iconMuted,
         fill: open ? 1 : 0,
       ),
-      trailing: Icon(
-        open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-        size: IconSpec.size,
+      trailing: ChevronTurn(
+        expanded: open,
+        openDegrees: 180,
         color: c.iconMuted,
       ),
       onTap: () => onToggle(folder.id),
     );
 
-    if (!open) return RowGroup(children: <Widget>[head]);
     return RowGroup(
       children: <Widget>[
         head,
-        for (final Folder child in children)
-          _SubfolderRow(
-            folder: child,
-            index: index,
-            expanded: expanded,
-            onToggle: onToggle,
-            onOpenRequest: onOpenRequest,
+        ExpandCollapse(
+          expanded: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (final Folder child in children)
+                _SubfolderRow(
+                  folder: child,
+                  index: index,
+                  expanded: expanded,
+                  onToggle: onToggle,
+                  onOpenRequest: onOpenRequest,
+                ),
+              for (final ApiRequest r in own)
+                _RequestRow(
+                  request: r,
+                  indent: Space.lg,
+                  onTap: () => onOpenRequest(r),
+                ),
+              if (own.isEmpty && children.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.lg,
+                    vertical: 14,
+                  ),
+                  child: Text(
+                    'Nothing in here yet.',
+                    style: AppType.bodyMedium.copyWith(
+                      color: c.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
           ),
-        for (final ApiRequest r in own)
-          _RequestRow(
-            request: r,
-            indent: Space.lg,
-            onTap: () => onOpenRequest(r),
-          ),
-        if (own.isEmpty && children.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.lg,
-              vertical: 14,
-            ),
-            child: Text(
-              'Nothing in here yet.',
-              style: AppType.bodyMedium.copyWith(color: c.onSurfaceVariant),
-            ),
-          ),
+        ),
       ],
     );
   }
@@ -423,26 +440,33 @@ class _SubfolderRow extends StatelessWidget {
             size: IconSpec.size,
             color: c.iconMuted,
           ),
-          trailing: Icon(
-            open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-            size: IconSpec.size,
+          trailing: ChevronTurn(
+            expanded: open,
+            openDegrees: 180,
             color: c.iconMuted,
           ),
           onTap: () => onToggle(folder.id),
         ),
-        if (open)
-          for (final ApiRequest r in index.requestsOf(folder.id))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Divider(color: c.divider, height: 1),
-                _RequestRow(
-                  request: r,
-                  indent: Space.xxl,
-                  onTap: () => onOpenRequest(r),
+        ExpandCollapse(
+          expanded: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (final ApiRequest r in index.requestsOf(folder.id))
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Divider(color: c.divider, height: 1),
+                    _RequestRow(
+                      request: r,
+                      indent: Space.xxl,
+                      onTap: () => onOpenRequest(r),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -462,9 +486,8 @@ class _RequestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
-      enableFeedback: false,
+    return Pressable(
+      kind: PressKind.row,
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.fromLTRB(Space.lg + indent, 11, Space.lg, 11),

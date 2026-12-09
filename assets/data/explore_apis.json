@@ -3704,6 +3704,1667 @@
           "description": "Rhymes for a word"
         }
       ]
+    },
+    {
+      "name": "Open Notify ISS",
+      "description": "Live International Space Station coordinates and crew",
+      "category": "Space",
+      "auth": "none",
+      "https": false,
+      "baseUrl": "http://api.open-notify.org",
+      "docsUrl": "http://open-notify.org/Open-Notify-API/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/iss-now.json",
+          "description": "ISS current position"
+        },
+        {
+          "method": "get",
+          "path": "/astros.json",
+          "description": "People currently in space"
+        }
+      ]
+    },
+    {
+      "name": "NASA APOD & NeoWs",
+      "description": "Astronomy Picture of the Day and near-Earth asteroids",
+      "category": "Space",
+      "auth": "apiKey",
+      "https": true,
+      "baseUrl": "https://api.nasa.gov",
+      "docsUrl": "https://api.nasa.gov/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/planetary/apod?api_key=DEMO_KEY",
+          "description": "Picture of the day"
+        }
+      ]
+    },
+    {
+      "name": "Sunrise Sunset Space",
+      "description": "Solar zenith, twilight, and golden hour timings worldwide",
+      "category": "Space",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.sunrise-sunset.org",
+      "docsUrl": "https://sunrise-sunset.org/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/json?lat=28.6139&lng=77.2090&formatted=0",
+          "description": "New Delhi solar times"
+        }
+      ]
+    },
+    {
+      "name": "TLE Satellite Data",
+      "description": "NORAD two-line element sets for active Earth satellites",
+      "category": "Space",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://tle.ivanstanojevic.me/api",
+      "docsUrl": "https://tle.ivanstanojevic.me/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/tle/25544",
+          "description": "ISS orbital elements"
+        }
+      ]
+    },
+    {
+      "name": "WhereTheISS",
+      "description": "Real-time ISS telemetry, solar lat/lon and footprint",
+      "category": "Space",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.wheretheiss.at/v1",
+      "docsUrl": "https://wheretheiss.at/w/developer",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/satellites/25544",
+          "description": "Live ISS telemetry"
+        }
+      ]
+    },
+    {
+      "name": "Hugging Face Hub",
+      "description": "Browse open ML models, datasets and Spaces",
+      "category": "Machine learning",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://huggingface.co/api",
+      "docsUrl": "https://huggingface.co/docs/hub/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/models?sort=downloads&limit=5",
+          "description": "Most downloaded models"
+        },
+        {
+          "method": "query",
+          "path": "/models",
+          "description": "Test QUERY filter payload",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"search\": \"embeddings\",\n  \"limit\": 5\n}"
+        }
+      ]
+    },
+    {
+      "name": "Open-Meteo Elevation AI",
+      "description": "Terrain elevation lookup used in geospatial ML models",
+      "category": "Machine learning",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.open-meteo.com/v1",
+      "docsUrl": "https://open-meteo.com/en/docs/elevation-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/elevation?latitude=52.52,37.77&longitude=13.41,-122.41",
+          "description": "Point elevations"
+        }
+      ]
+    },
+    {
+      "name": "Datamuse Semantic",
+      "description": "Lexical similarity, rhymes and context embeddings API",
+      "category": "Machine learning",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.datamuse.com",
+      "docsUrl": "https://www.datamuse.com/api/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/words?ml=neural+network&max=10",
+          "description": "Semantically related words"
+        }
+      ]
+    },
+    {
+      "name": "Papers With Code",
+      "description": "ML papers, benchmarks, SOTA leaderboards and datasets",
+      "category": "Machine learning",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://paperswithcode.com/api/v1",
+      "docsUrl": "https://paperswithcode.com/api/v1/docs/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/papers/?items_per_page=5",
+          "description": "Recent ML papers"
+        },
+        {
+          "method": "get",
+          "path": "/tasks/?items_per_page=5",
+          "description": "Benchmark tasks"
+        }
+      ]
+    },
+    {
+      "name": "OpenRouter Models",
+      "description": "Live catalog of LLM providers, context windows and pricing",
+      "category": "Machine learning",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "docsUrl": "https://openrouter.ai/docs/api-reference",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/models",
+          "description": "Available model specs"
+        }
+      ]
+    },
+    {
+      "name": "Ergast Jolpica F1",
+      "description": "Formula 1 race results, circuits, lap times and standings",
+      "category": "Sports",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.jolpi.ca/ergast/f1",
+      "docsUrl": "https://github.com/jolpica/jolpica-f1",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/current/driverStandings.json",
+          "description": "Current F1 driver standings"
+        },
+        {
+          "method": "get",
+          "path": "/current.json",
+          "description": "Current season schedule"
+        }
+      ]
+    },
+    {
+      "name": "OpenF1 Telemetry",
+      "description": "Real-time and historical Formula 1 car telemetry & lap data",
+      "category": "Sports",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.openf1.org/v1",
+      "docsUrl": "https://openf1.org/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/drivers?session_key=latest",
+          "description": "Latest F1 session drivers"
+        }
+      ]
+    },
+    {
+      "name": "Lichess Open",
+      "description": "Chess games, puzzles, player ratings, TV streams and openings",
+      "category": "Sports",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://lichess.org/api",
+      "docsUrl": "https://lichess.org/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/puzzle/daily",
+          "description": "Daily chess puzzle"
+        },
+        {
+          "method": "get",
+          "path": "/player/top/10/blitz",
+          "description": "Top 10 blitz players"
+        }
+      ]
+    },
+    {
+      "name": "Chess.com PubAPI",
+      "description": "Grandmaster profiles, leaderboards and club matches",
+      "category": "Sports",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.chess.com/pub",
+      "docsUrl": "https://www.chess.com/news/view/published-data-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/leaderboards",
+          "description": "Global chess leaderboards"
+        }
+      ]
+    },
+    {
+      "name": "NHL Web Stats",
+      "description": "Ice hockey standings, schedules and team stats",
+      "category": "Sports",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api-web.nhle.com/v1",
+      "docsUrl": "https://gitlab.com/dword4/nhlapi",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/standings/now",
+          "description": "Current NHL standings"
+        }
+      ]
+    },
+    {
+      "name": "BallDontLie Free NBA",
+      "description": "NBA teams, games and player metadata (free API key header)",
+      "category": "Sports",
+      "auth": "apiKey",
+      "https": true,
+      "baseUrl": "https://api.balldontlie.io/v1",
+      "docsUrl": "https://docs.balldontlie.io/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/teams",
+          "description": "NBA teams"
+        }
+      ]
+    },
+    {
+      "name": "Nager.Date Public Holidays",
+      "description": "Public holidays across 100+ countries with weekend flags",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://date.nager.at/api/v3",
+      "docsUrl": "https://date.nager.at/Api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/AvailableCountries",
+          "description": "Supported countries"
+        },
+        {
+          "method": "get",
+          "path": "/PublicHolidays/2026/IN",
+          "description": "2026 holidays in India"
+        }
+      ]
+    },
+    {
+      "name": "Hebcal Jewish Calendar",
+      "description": "Hebrew dates, candle lighting, parasha and Gregorian conversion",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.hebcal.com",
+      "docsUrl": "https://www.hebcal.com/home/developer-apis",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/converter?cfg=json&date=2026-10-01&g2h=1",
+          "description": "Convert Gregorian date"
+        }
+      ]
+    },
+    {
+      "name": "AlAdhan Islamic Calendar",
+      "description": "Hijri dates and daily prayer time calculations",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.aladhan.com/v1",
+      "docsUrl": "https://aladhan.com/prayer-times-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/gToH?date=01-10-2026",
+          "description": "Gregorian to Hijri date"
+        }
+      ]
+    },
+    {
+      "name": "OpenHolidays",
+      "description": "European school and national holidays in ISO format",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://openholidaysapi.org",
+      "docsUrl": "https://www.openholidaysapi.org/en/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/Countries",
+          "description": "Supported European countries"
+        }
+      ]
+    },
+    {
+      "name": "OnThisDay Wikimedia",
+      "description": "Historical births, deaths, holidays and events for today",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://en.wikipedia.org/api/rest_v1",
+      "docsUrl": "https://api.wikimedia.org/wiki/Feed_API",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/feed/onthisday/events/10/01",
+          "description": "Events on October 1"
+        }
+      ]
+    },
+    {
+      "name": "WorldTimeAPI Zones",
+      "description": "Olson IANA timezone directory and UTC offset lookups",
+      "category": "Calendar",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://timeapi.io/api",
+      "docsUrl": "https://timeapi.io/swagger/index.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/TimeZone/AvailableTimeZones",
+          "description": "All time zones"
+        },
+        {
+          "method": "get",
+          "path": "/Time/current/zone?timeZone=Asia/Kolkata",
+          "description": "Current time in IST"
+        }
+      ]
+    },
+    {
+      "name": "Fruityvice",
+      "description": "Nutritional data for common fruits",
+      "category": "Food and drink",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.fruityvice.com/api",
+      "docsUrl": "https://www.fruityvice.com/doc/index.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/fruit/all",
+          "description": "All fruit nutrition records"
+        }
+      ]
+    },
+    {
+      "name": "SampleAPIs Coffee",
+      "description": "Hot and iced espresso-based drink dataset",
+      "category": "Food and drink",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.sampleapis.com/coffee",
+      "docsUrl": "https://sampleapis.com/api-list/coffee",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/hot",
+          "description": "Hot coffee menu"
+        }
+      ]
+    },
+    {
+      "name": "Jikan MyAnimeList",
+      "description": "Anime and manga catalog, schedules and seasonal rankings",
+      "category": "Entertainment",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.jikan.moe/v4",
+      "docsUrl": "https://docs.api.jikan.moe/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/top/anime?limit=5",
+          "description": "Top ranked anime"
+        }
+      ]
+    },
+    {
+      "name": "Imgflip Memes",
+      "description": "Popular blank meme template dimensions and URLs",
+      "category": "Entertainment",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.imgflip.com",
+      "docsUrl": "https://imgflip.com/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/get_memes",
+          "description": "100 meme templates"
+        }
+      ]
+    },
+    {
+      "name": "JokeAPI v2",
+      "description": "Filterable single and two-part developer jokes",
+      "category": "Entertainment",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://v2.jokeapi.dev",
+      "docsUrl": "https://jokeapi.dev/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/joke/Programming?safe-mode",
+          "description": "Safe programming joke"
+        }
+      ]
+    },
+    {
+      "name": "Wikimedia Featured Media",
+      "description": "Wikipedia picture of the day and featured article media",
+      "category": "Photography",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://en.wikipedia.org/api/rest_v1",
+      "docsUrl": "https://api.wikimedia.org/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/feed/featured/2026/10/01",
+          "description": "Featured daily media"
+        }
+      ]
+    },
+    {
+      "name": "NASA Image Library",
+      "description": "Searchable NASA public domain space & Earth photography",
+      "category": "Photography",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://images-api.nasa.gov",
+      "docsUrl": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/search?q=apollo+11&media_type=image",
+          "description": "Apollo 11 photos"
+        }
+      ]
+    },
+    {
+      "name": "Unsplash Public",
+      "description": "OAuth / Client-ID editorial photography feed",
+      "category": "Photography",
+      "auth": "oauth",
+      "https": true,
+      "baseUrl": "https://api.unsplash.com",
+      "docsUrl": "https://unsplash.com/documentation",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/photos?per_page=5",
+          "description": "Latest editorial photos"
+        }
+      ]
+    },
+    {
+      "name": "Free Dictionary API",
+      "description": "English definitions, phonetics, audio links and synonyms",
+      "category": "Words",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.dictionaryapi.dev/api/v2",
+      "docsUrl": "https://dictionaryapi.dev/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/entries/en/serendipity",
+          "description": "Lookup serendipity"
+        }
+      ]
+    },
+    {
+      "name": "Wiktionary REST",
+      "description": "Multilingual etymology and definition blocks from Wiktionary",
+      "category": "Words",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://en.wiktionary.org/api/rest_v1",
+      "docsUrl": "https://en.wiktionary.org/api/rest_v1/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/page/definition/ephemeral",
+          "description": "Definition of ephemeral"
+        }
+      ]
+    },
+    {
+      "name": "Urbandictionary Unofficial",
+      "description": "Slang definitions and upvote counts",
+      "category": "Words",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.urbandictionary.com/v0",
+      "docsUrl": "https://api.urbandictionary.com/v0/define?term=hello",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/define?term=debugging",
+          "description": "Slang entry"
+        }
+      ]
+    },
+    {
+      "name": "Random Word API",
+      "description": "Generate random English vocabulary lists for quizzes & seeds",
+      "category": "Words",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://random-word-api.herokuapp.com",
+      "docsUrl": "https://random-word-api.herokuapp.com/home",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/word?number=5",
+          "description": "5 random words"
+        }
+      ]
+    },
+    {
+      "name": "Postman Echo Sandbox",
+      "description": "Full HTTP echo testing GET, POST, PUT, PATCH, DELETE and QUERY",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://postman-echo.com",
+      "docsUrl": "https://learning.postman.com/docs/developer/echo-api/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/get?foo=bar",
+          "description": "Inspect echoed GET"
+        },
+        {
+          "method": "post",
+          "path": "/post",
+          "description": "Echo JSON body",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"hello\": \"postpurush\"\n}"
+        },
+        {
+          "method": "put",
+          "path": "/put",
+          "description": "Echo PUT request",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"updated\": true\n}"
+        },
+        {
+          "method": "patch",
+          "path": "/patch",
+          "description": "Echo PATCH request",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"active\": true\n}"
+        },
+        {
+          "method": "delete",
+          "path": "/delete",
+          "description": "Echo DELETE request"
+        },
+        {
+          "method": "query",
+          "path": "/request",
+          "description": "Test safe HTTP QUERY with request body",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"filter\": \"status:200\",\n  \"limit\": 10\n}"
+        }
+      ]
+    },
+    {
+      "name": "HTTPBin Test Server",
+      "description": "Request/response inspector for headers, status, delays and HTTP QUERY",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://httpbin.org",
+      "docsUrl": "https://httpbin.org/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/anything",
+          "description": "Echo anything GET"
+        },
+        {
+          "method": "post",
+          "path": "/post",
+          "description": "Echo POST payload",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"ping\": true\n}"
+        },
+        {
+          "method": "delete",
+          "path": "/delete",
+          "description": "Echo DELETE"
+        },
+        {
+          "method": "query",
+          "path": "/anything",
+          "description": "Send HTTP QUERY payload",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"query\": \"select * from logs\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Restful API Dev",
+      "description": "Free CRUD object store sandbox for GET, POST, PUT, PATCH, DELETE",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.restful-api.dev",
+      "docsUrl": "https://restful-api.dev/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/objects",
+          "description": "List sample hardware objects"
+        },
+        {
+          "method": "post",
+          "path": "/objects",
+          "description": "Create new JSON object",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"name\": \"Pixel Test\",\n  \"data\": {\"ram\": \"8 GB\"}\n}"
+        }
+      ]
+    },
+    {
+      "name": "DummyJSON Commerce",
+      "description": "E-commerce carts, products, auth and simulated mutations",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://dummyjson.com",
+      "docsUrl": "https://dummyjson.com/docs",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/products?limit=5",
+          "description": "First five products"
+        },
+        {
+          "method": "post",
+          "path": "/products/add",
+          "description": "Simulate product creation",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"title\": \"PostPurush T-Shirt\"\n}"
+        },
+        {
+          "method": "query",
+          "path": "/products/search",
+          "description": "Query products payload experiment",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"q\": \"phone\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "PyPI JSON",
+      "description": "Python package releases, wheels and SHA-256 digests",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://pypi.org/pypi",
+      "docsUrl": "https://warehouse.pypa.io/api-reference/json.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/httpx/json",
+          "description": "Inspect httpx package info"
+        }
+      ]
+    },
+    {
+      "name": "Pub.dev Packages",
+      "description": "Dart & Flutter package scores, versions and pubspec metadata",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://pub.dev/api",
+      "docsUrl": "https://pub.dev/help/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/packages/flutter_riverpod",
+          "description": "Riverpod package metadata"
+        },
+        {
+          "method": "get",
+          "path": "/search?q=dio",
+          "description": "Search Flutter packages"
+        }
+      ]
+    },
+    {
+      "name": "Crates.io Rust",
+      "description": "Rust crate versions, dependencies and weekly downloads",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://crates.io/api/v1",
+      "docsUrl": "https://crates.io/data-access",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/crates/tokio",
+          "description": "Tokio crate summary"
+        }
+      ]
+    },
+    {
+      "name": "OSV Vulnerability DB",
+      "description": "Open Source Vulnerabilities index queried by ecosystem & version",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.osv.dev/v1",
+      "docsUrl": "https://google.github.io/osv.dev/api/",
+      "samples": [
+        {
+          "method": "post",
+          "path": "/query",
+          "description": "Query known CVEs for a package",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"package\": {\"name\": \"jinja2\", \"ecosystem\": \"PyPI\"},\n  \"version\": \"2.4.1\"\n}"
+        },
+        {
+          "method": "query",
+          "path": "/query",
+          "description": "Test OSV endpoint with HTTP QUERY",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"package\": {\"name\": \"lodash\", \"ecosystem\": \"npm\"}\n}"
+        }
+      ]
+    },
+    {
+      "name": "GitHub Zen & Status",
+      "description": "GitHub platform status summary and developer philosophy",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.githubstatus.com/api/v2",
+      "docsUrl": "https://www.githubstatus.com/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/status.json",
+          "description": "Current GitHub uptime status"
+        }
+      ]
+    },
+    {
+      "name": "Cloudflare Trace & Status",
+      "description": "Cloudflare system status components and incidents",
+      "category": "Development",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.cloudflarestatus.com/api/v2",
+      "docsUrl": "https://www.cloudflarestatus.com/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/summary.json",
+          "description": "Cloudflare status summary"
+        }
+      ]
+    },
+    {
+      "name": "RandomDuck",
+      "description": "Curated duck photography CDN and random endpoint",
+      "category": "Animals",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://random-d.uk/api/v2",
+      "docsUrl": "https://random-d.uk/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/random",
+          "description": "Random duck image"
+        }
+      ]
+    },
+    {
+      "name": "Axolotl Fact API",
+      "description": "Facts and images about axolotls",
+      "category": "Animals",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://theaxolotlapi.netlify.app",
+      "docsUrl": "https://theaxolotlapi.netlify.app/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/",
+          "description": "Random axolotl fact"
+        }
+      ]
+    },
+    {
+      "name": "Shibe Online",
+      "description": "Shiba Inu, cat and bird photos in JSON arrays",
+      "category": "Animals",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://shibe.online/api",
+      "docsUrl": "https://shibe.online/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/shibes?count=3",
+          "description": "Three Shiba photos"
+        }
+      ]
+    },
+    {
+      "name": "GBIF Species",
+      "description": "Global Biodiversity Information Facility taxonomy and occurrences",
+      "category": "Animals",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.gbif.org/v1",
+      "docsUrl": "https://techdocs.gbif.org/en/openapi/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/species/search?q=Panthera+tigris&limit=5",
+          "description": "Search tiger taxonomy"
+        }
+      ]
+    },
+    {
+      "name": "Chicago Art Institute",
+      "description": "Artworks, artists, exhibitions and IIIF image identifiers",
+      "category": "Art and design",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.artic.edu/api/v1",
+      "docsUrl": "https://api.artic.edu/docs/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/artworks?limit=5",
+          "description": "Museum collection page"
+        }
+      ]
+    },
+    {
+      "name": "Met Museum Collection",
+      "description": "Metropolitan Museum of Art public domain catalog",
+      "category": "Art and design",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://collectionapi.metmuseum.org/public/collection/v1",
+      "docsUrl": "https://metmuseum.github.io/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/departments",
+          "description": "Museum departments"
+        },
+        {
+          "method": "get",
+          "path": "/search?q=sunflowers",
+          "description": "Search artworks"
+        }
+      ]
+    },
+    {
+      "name": "Colormind Palette",
+      "description": "Deep learning color palette generator for UI design",
+      "category": "Art and design",
+      "auth": "none",
+      "https": false,
+      "baseUrl": "http://colormind.io",
+      "docsUrl": "http://colormind.io/api-access/",
+      "samples": [
+        {
+          "method": "post",
+          "path": "/api/",
+          "description": "Generate 5-color palette",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"model\": \"default\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Harvard Art Museums",
+      "description": "Curated academic art collections (API key)",
+      "category": "Art and design",
+      "auth": "apiKey",
+      "https": true,
+      "baseUrl": "https://api.harvardartmuseums.org",
+      "docsUrl": "https://github.com/harvardartmuseums/api-docs",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/object?size=5",
+          "description": "List museum objects"
+        }
+      ]
+    },
+    {
+      "name": "Disease.sh COVID & Flu",
+      "description": "Global epidemiological statistics and vaccine coverage",
+      "category": "Health",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://disease.sh/v3",
+      "docsUrl": "https://disease.sh/docs/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/covid-19/all",
+          "description": "Global totals"
+        }
+      ]
+    },
+    {
+      "name": "ClinicalTrials.gov v2",
+      "description": "US National Library of Medicine clinical research registry",
+      "category": "Health",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://clinicaltrials.gov/api/v2",
+      "docsUrl": "https://clinicaltrials.gov/data-api/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/studies?pageSize=3",
+          "description": "Recent clinical trials"
+        },
+        {
+          "method": "query",
+          "path": "/studies",
+          "description": "Experiment with QUERY method filtering",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"query.term\": \"cardiology\",\n  \"pageSize\": 3\n}"
+        }
+      ]
+    },
+    {
+      "name": "RxNorm Drugs",
+      "description": "NIH normalized drug names and clinical interactions",
+      "category": "Health",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://rxnav.nlm.nih.gov/REST",
+      "docsUrl": "https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/drugs.json?name=ibuprofen",
+          "description": "Search RxNorm concepts"
+        }
+      ]
+    },
+    {
+      "name": "OpenFDA Drugs",
+      "description": "US FDA drug labeling, recalls and adverse event reports",
+      "category": "Health",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.fda.gov/drug",
+      "docsUrl": "https://open.fda.gov/apis/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/label.json?limit=2",
+          "description": "Recent drug labels"
+        }
+      ]
+    },
+    {
+      "name": "WHO Global Health OData",
+      "description": "World Health Organization public indicator metadata",
+      "category": "Health",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://ghoapi.azureedge.net/api",
+      "docsUrl": "https://www.who.int/data/gho/info/gho-odata-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/Dimension",
+          "description": "GHO dimensions list"
+        }
+      ]
+    },
+    {
+      "name": "Nominatim OSM",
+      "description": "OpenStreetMap forward and reverse address geocoding",
+      "category": "Geocoding",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://nominatim.openstreetmap.org",
+      "docsUrl": "https://nominatim.org/release-docs/latest/api/Overview/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/search?q=Bengaluru&format=json&limit=3",
+          "description": "Forward geocode Bengaluru"
+        }
+      ]
+    },
+    {
+      "name": "Photon Komoot",
+      "description": "Fast OpenStreetMap autocomplete geocoder",
+      "category": "Geocoding",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://photon.komoot.io/api",
+      "docsUrl": "https://photon.komoot.io/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/?q=Munich&limit=3",
+          "description": "Place autocomplete"
+        }
+      ]
+    },
+    {
+      "name": "Postcodes.io UK",
+      "description": "UK postcode validation, geolocation and ward lookup",
+      "category": "Geocoding",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.postcodes.io",
+      "docsUrl": "https://postcodes.io/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/random/postcodes",
+          "description": "Random UK postcode"
+        }
+      ]
+    },
+    {
+      "name": "Postal PIN Code India",
+      "description": "India Post PIN code lookup with post offices and districts",
+      "category": "Geocoding",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.postalpincode.in",
+      "docsUrl": "https://www.postalpincode.in/Api-Details",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/pincode/110001",
+          "description": "Lookup New Delhi PIN 110001"
+        }
+      ]
+    },
+    {
+      "name": "IPinfo Lite Geo",
+      "description": "Inspect your public IP address, ASN and coarse location",
+      "category": "Geocoding",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://ipinfo.io",
+      "docsUrl": "https://ipinfo.io/developers",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/json",
+          "description": "Your public IP geo profile"
+        }
+      ]
+    },
+    {
+      "name": "MusicBrainz Recordings",
+      "description": "Open encyclopedia of artists, albums, ISRCs and labels",
+      "category": "Music",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://musicbrainz.org/ws/2",
+      "docsUrl": "https://musicbrainz.org/doc/MusicBrainz_API",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/artist?query=ar+rahman&fmt=json&limit=3",
+          "description": "Search artist entries"
+        }
+      ]
+    },
+    {
+      "name": "iTunes Search Catalog",
+      "description": "Search tracks, albums, podcasts and app store listings",
+      "category": "Music",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://itunes.apple.com",
+      "docsUrl": "https://performance-partners.apple.com/search-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/search?term=daft+punk&media=music&limit=5",
+          "description": "Search Apple catalog"
+        }
+      ]
+    },
+    {
+      "name": "Hacker News Firebase",
+      "description": "Top stories, comments, Ask HN and job posts",
+      "category": "News",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://hacker-news.firebaseio.com/v0",
+      "docsUrl": "https://github.com/HackerNews/API",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/topstories.json",
+          "description": "Top 500 story IDs"
+        }
+      ]
+    },
+    {
+      "name": "Dev.to Forem Articles",
+      "description": "Developer blog posts, tags and reactions",
+      "category": "News",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://dev.to/api",
+      "docsUrl": "https://developers.forem.com/api/v1",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/articles?per_page=5",
+          "description": "Latest dev articles"
+        }
+      ]
+    },
+    {
+      "name": "Lobsters Tech Feed",
+      "description": "Computing news and stories JSON feed",
+      "category": "News",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://lobste.rs",
+      "docsUrl": "https://lobste.rs/about",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/hottest.json",
+          "description": "Hottest stories"
+        }
+      ]
+    },
+    {
+      "name": "Reddit Public Subreddit",
+      "description": "Subreddit posts JSON without auth for read-only testing",
+      "category": "News",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.reddit.com",
+      "docsUrl": "https://www.reddit.com/dev/api/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/r/FlutterDev/hot.json?limit=5",
+          "description": "Hot r/FlutterDev threads"
+        }
+      ]
+    },
+    {
+      "name": "Guardian Open Platform",
+      "description": "Journalism archive and live news search (free developer key)",
+      "category": "News",
+      "auth": "apiKey",
+      "https": true,
+      "baseUrl": "https://content.guardianapis.com",
+      "docsUrl": "https://open-platform.theguardian.com/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/search?api-key=test&page-size=5",
+          "description": "Latest Guardian stories"
+        }
+      ]
+    },
+    {
+      "name": "Frankfurter FX",
+      "description": "ECB reference foreign exchange rates and historical time series",
+      "category": "Finance",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.frankfurter.app",
+      "docsUrl": "https://www.frankfurter.app/docs/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/latest?from=USD&to=INR,EUR,GBP",
+          "description": "Latest FX rates"
+        },
+        {
+          "method": "get",
+          "path": "/currencies",
+          "description": "Supported currency codes"
+        }
+      ]
+    },
+    {
+      "name": "CoinGecko Ping & Market",
+      "description": "Crypto markets, coin lists and currency exchange rates",
+      "category": "Finance",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.coingecko.com/api/v3",
+      "docsUrl": "https://docs.coingecko.com/reference/introduction",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/simple/price?ids=bitcoin,ethereum&vs_currencies=usd,inr",
+          "description": "BTC & ETH spot prices"
+        }
+      ]
+    },
+    {
+      "name": "Mempool Space Bitcoin",
+      "description": "Live Bitcoin blocks, mempool fees and Lightning network stats",
+      "category": "Finance",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://mempool.space/api",
+      "docsUrl": "https://mempool.space/docs/api/rest",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/v1/fees/recommended",
+          "description": "Recommended sat/vB fees"
+        }
+      ]
+    },
+    {
+      "name": "US Treasury Fiscal Data",
+      "description": "US federal debt, exchange rates and treasury yields",
+      "category": "Finance",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service",
+      "docsUrl": "https://fiscaldata.treasury.gov/api-documentation/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/v1/accounting/od/rates_of_exchange?page[size]=5",
+          "description": "Quarterly Treasury FX rates"
+        }
+      ]
+    },
+    {
+      "name": "TfL Unified London",
+      "description": "London Tube, Overground and Bus line status & arrivals",
+      "category": "Transport",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.tfl.gov.uk",
+      "docsUrl": "https://api.tfl.gov.uk/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/Line/Mode/tube/Status",
+          "description": "London Tube status"
+        }
+      ]
+    },
+    {
+      "name": "CityBikes Worldwide",
+      "description": "Live bike-share stations and free bike/dock counts in 600+ cities",
+      "category": "Transport",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.citybik.es/v2",
+      "docsUrl": "https://api.citybik.es/v2/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/networks?fields=id,name,location",
+          "description": "Global bike networks"
+        }
+      ]
+    },
+    {
+      "name": "NHTSA Vehicle Recalls",
+      "description": "US VIN decode, vehicle makes, models and safety recalls",
+      "category": "Transport",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://vpic.nhtsa.dot.gov/api",
+      "docsUrl": "https://vpic.nhtsa.dot.gov/api/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/vehicles/getallmakes?format=json",
+          "description": "All vehicle manufacturers"
+        }
+      ]
+    },
+    {
+      "name": "Open-Meteo Forecast",
+      "description": "Hourly forecasts, UV index, soil temperature and air quality",
+      "category": "Weather",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.open-meteo.com/v1",
+      "docsUrl": "https://open-meteo.com/en/docs",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/forecast?latitude=12.97&longitude=77.59&current_weather=true",
+          "description": "Bengaluru live weather"
+        }
+      ]
+    },
+    {
+      "name": "wttr.in JSON Weather",
+      "description": "Human and JSON weather forecast by city name",
+      "category": "Weather",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://wttr.in",
+      "docsUrl": "https://github.com/chubin/wttr.in",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/Tokyo?format=j1",
+          "description": "Tokyo JSON weather"
+        }
+      ]
+    },
+    {
+      "name": "US NWS Weather",
+      "description": "US National Weather Service forecasts, radar stations and alerts",
+      "category": "Weather",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.weather.gov",
+      "docsUrl": "https://www.weather.gov/documentation/services-web-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/alerts/active?limit=5",
+          "description": "Active US weather alerts"
+        }
+      ]
+    },
+    {
+      "name": "Open-Meteo Air Quality",
+      "description": "PM2.5, PM10, ozone and pollen concentration forecasts",
+      "category": "Weather",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://air-quality-api.open-meteo.com/v1",
+      "docsUrl": "https://open-meteo.com/en/docs/air-quality-api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/air-quality?latitude=28.61&longitude=77.21&current=pm10,pm2_5",
+          "description": "Current air quality"
+        }
+      ]
+    },
+    {
+      "name": "OpenAlex Research",
+      "description": "Index of 250M+ scholarly works, authors, citations & institutions",
+      "category": "Science",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.openalex.org",
+      "docsUrl": "https://docs.openalex.org/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/works?search=quic+protocol&per-page=5",
+          "description": "Search scholarly works"
+        },
+        {
+          "method": "query",
+          "path": "/works",
+          "description": "Experiment QUERY payload on OpenAlex",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"search\": \"http query\",\n  \"per_page\": 5\n}"
+        }
+      ]
+    },
+    {
+      "name": "Crossref Works",
+      "description": "DOIs, scholarly citation counts, journals and funder records",
+      "category": "Science",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.crossref.org",
+      "docsUrl": "https://api.crossref.org/swagger-ui/index.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/works?query=material+design&rows=3",
+          "description": "Search DOI records"
+        }
+      ]
+    },
+    {
+      "name": "arXiv Metadata",
+      "description": "Preprints across physics, CS, math and quantitative biology",
+      "category": "Science",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://export.arxiv.org/api",
+      "docsUrl": "https://info.arxiv.org/help/api/index.html",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/query?search_query=all:transformer&max_results=3",
+          "description": "Search preprints Atom XML"
+        }
+      ]
+    },
+    {
+      "name": "World Bank Indicators",
+      "description": "GDP, population, education and climate metrics by country",
+      "category": "Open data",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.worldbank.org/v2",
+      "docsUrl": "https://datahelpdesk.worldbank.org/knowledgebase/topics/125589",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/country/IN/indicator/SP.POP.TOTL?format=json&per_page=5",
+          "description": "India population series"
+        }
+      ]
+    },
+    {
+      "name": "DiceBear Avatars",
+      "description": "Deterministic SVG & PNG avatars seeded by username",
+      "category": "Personal",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.dicebear.com/9.x",
+      "docsUrl": "https://www.dicebear.com/how-to-use/http-api/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/thumbs/svg?seed=postpurush",
+          "description": "Generated avatar SVG"
+        }
+      ]
+    },
+    {
+      "name": "Adviceslip",
+      "description": "Random life & engineering advice snippets",
+      "category": "Personal",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.adviceslip.com",
+      "docsUrl": "https://api.adviceslip.com/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/advice",
+          "description": "One piece of advice"
+        }
+      ]
+    },
+    {
+      "name": "Quotable Mirrors",
+      "description": "Filterable inspirational & literary quotes JSON",
+      "category": "Books and quotes",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://dummyjson.com",
+      "docsUrl": "https://dummyjson.com/docs/quotes",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/quotes/random",
+          "description": "Random literary quote"
+        }
+      ]
+    },
+    {
+      "name": "Gutendex Books",
+      "description": "Project Gutenberg 70,000+ public domain ebooks JSON index",
+      "category": "Books and quotes",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://gutendex.com",
+      "docsUrl": "https://gutendex.com/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/books/?search=sherlock+holmes",
+          "description": "Find Sherlock Holmes books"
+        }
+      ]
+    },
+    {
+      "name": "PokeAPI GraphQL / REST",
+      "description": "Comprehensive Pokemon game data with beta QUERY test endpoint",
+      "category": "Games and comics",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://beta.pokeapi.co",
+      "docsUrl": "https://pokeapi.co/docs/graphql",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/graphql/console/",
+          "description": "GraphQL console endpoint"
+        },
+        {
+          "method": "post",
+          "path": "/graphql/v1beta",
+          "description": "Query Pikachu via GraphQL",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\n  \"query\": \"{ pokemon_v2_pokemon(limit: 3) { id name } }\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "Scryfall Magic Cards",
+      "description": "Magic: The Gathering card catalog, rulings and mana sets",
+      "category": "Games and comics",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://api.scryfall.com",
+      "docsUrl": "https://scryfall.com/docs/api",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/cards/random",
+          "description": "Random MTG card"
+        }
+      ]
+    },
+    {
+      "name": "FreeToGame Catalog",
+      "description": "Free-to-play PC and browser games by genre & platform",
+      "category": "Games and comics",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.freetogame.com/api",
+      "docsUrl": "https://www.freetogame.com/api-doc",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/games?category=shooter",
+          "description": "Free shooter games"
+        }
+      ]
+    },
+    {
+      "name": "CheapShark Deals",
+      "description": "PC game deals, stores and lowest historical prices",
+      "category": "Games and comics",
+      "auth": "none",
+      "https": true,
+      "baseUrl": "https://www.cheapshark.com/api/1.0",
+      "docsUrl": "https://apidocs.cheapshark.com/",
+      "samples": [
+        {
+          "method": "get",
+          "path": "/deals?upperPrice=10&pageSize=5",
+          "description": "PC game deals under 10"
+        }
+      ]
     }
   ]
 }

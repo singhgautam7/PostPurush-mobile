@@ -260,7 +260,12 @@ class _ResponseSheetState extends State<ResponseSheet> {
                 border: Border.all(color: c.outline),
               ),
               sliver: SliverPadding(
-                padding: const EdgeInsets.symmetric(vertical: Space.md),
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  Space.md,
+                  Space.lg,
+                  Space.md,
+                ),
                 sliver: SliverCodeView(
                   source: source,
                   wrap: _wrap || _view == _BodyView.preview,

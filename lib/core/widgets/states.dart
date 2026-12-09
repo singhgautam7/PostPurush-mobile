@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
@@ -170,11 +171,11 @@ class InlineError extends StatelessWidget {
             Semantics(
               button: true,
               label: actionLabel,
-              child: InkWell(
-                // The Android click sound belongs to the system, not to a tool.
-                enableFeedback: false,
+              child: Pressable(
+                kind: PressKind.button,
+                restRadius: Radii.full,
+                pressedRadius: Radii.chip,
                 onTap: onAction,
-                borderRadius: Radii.fullR,
                 child: Container(
                   height: 40,
                   alignment: Alignment.center,
@@ -252,13 +253,13 @@ class SkeletonLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget bar = Container(
+    final AppColors c = context.colors;
+    final Widget bar = ShimmerBox(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHigh,
-        borderRadius: Radii.fullR,
-      ),
+      radius: Radii.full,
+      base: c.surfaceContainerHigh,
+      highlight: c.surfaceContainer,
     );
     if (widthFactor == null) return bar;
     return FractionallySizedBox(
@@ -277,30 +278,32 @@ class SkeletonRow extends StatelessWidget {
   final double subtitleFactor;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 14),
-    child: Row(
-      spacing: Space.md,
-      children: <Widget>[
-        Container(
-          width: 60,
-          height: 22,
-          decoration: BoxDecoration(
-            color: context.colors.surfaceContainerHigh,
-            borderRadius: Radii.chipR,
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 14),
+      child: Row(
+        spacing: Space.md,
+        children: <Widget>[
+          ShimmerBox(
+            width: 60,
+            height: 22,
+            radius: Radii.chip,
+            base: c.surfaceContainerHigh,
+            highlight: c.surfaceContainer,
           ),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: <Widget>[
-              SkeletonLine(widthFactor: titleFactor),
-              SkeletonLine(widthFactor: subtitleFactor, height: 10),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: <Widget>[
+                SkeletonLine(widthFactor: titleFactor),
+                SkeletonLine(widthFactor: subtitleFactor, height: 10),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

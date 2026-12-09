@@ -4,6 +4,8 @@
          separately for the Flutter tool; a release build has only this one, so
          without it every send fails on an installed APK. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Active network state (Wi-Fi / Cellular / DNS / MTU) for the Network & Speed diagnostics page; read only when opened. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
     <application
         android:label="PostPurush"

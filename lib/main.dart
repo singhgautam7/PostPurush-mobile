@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/db/app_db.dart';
 import 'core/db/history_repository.dart';
+import 'core/motion/motion.dart';
 import 'core/providers.dart';
+import 'core/util/platform_surfaces.dart';
 import 'features/settings/settings_controller.dart';
 
 Future<void> main() async {
@@ -32,12 +34,12 @@ Future<void> main() async {
   final ProviderContainer container = ProviderContainer(
     overrides: <Override>[
       prefsProvider.overrideWithValue(prefs),
+      bootMotionProvider.overrideWithValue(MotionBoot.fromPrefs(prefs)),
       databaseProvider.overrideWithValue(database),
     ],
   );
 
-  // History cannot grow without bound. Pruning is off the first frame, because
-  // nothing on screen waits for it.
+  // Off-frame startup work: prune old history and cache RAM tier once per install.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(
       HistoryRepository(database)
@@ -46,6 +48,11 @@ Future<void> main() async {
             debugPrint('History prune skipped: $error');
             return 0;
           }),
+    );
+    unawaited(
+      container
+          .read(motionDeviceProvider.notifier)
+          .check(PlatformSurfaces.deviceMemory),
     );
   });
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/http_method.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
@@ -51,10 +52,12 @@ class _MethodGroup extends StatelessWidget {
             button: true,
             selected: m == current,
             label: '${m.label}, ${m.blurb}',
-            child: InkWell(
-              // The Android click sound belongs to the system, not to a tool.
-              enableFeedback: false,
-              onTap: () => Navigator.of(context).pop(m),
+            child: Pressable(
+              kind: PressKind.row,
+              child: InkWell(
+                enableFeedback: false,
+                splashFactory: NoSplash.splashFactory,
+                onTap: () => Navigator.of(context).pop(m),
               child: Container(
                 color: m == current ? c.primaryContainer : null,
                 constraints: const BoxConstraints(minHeight: 52),
@@ -82,6 +85,7 @@ class _MethodGroup extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           ),
       ],

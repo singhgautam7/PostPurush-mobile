@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens from the board (`specs/.../PostPurush Android.dc.html`).
-///
-/// Nothing in a feature names a raw colour, size, radius or duration. It comes
-/// from here or from [AppColors].
+import '../motion/motion_level.dart';
+import '../motion/spring_curve.dart';
 
-/// 4 · 8 · 12 · 16 · 24 · 32, plus the screen-level values.
+/// Spacing constants for all screens and sheets. Single source of truth for
+/// visual rhythm.
 abstract final class Space {
   static const double xs = 4;
   static const double sm = 8;
@@ -14,32 +13,36 @@ abstract final class Space {
   static const double xl = 24;
   static const double xxl = 32;
 
-  /// Screen margin. Every frame on the board is 20dp in from each edge.
+  /// Horizontal screen margin.
   static const double screen = 20;
 
-  /// Gap between rows in a list.
+  /// Vertical padding inside a dense key/value or history row.
   static const double row = 10;
 
-  /// Gap between sections on a screen.
+  /// Gap between titled sections.
   static const double section = 20;
 
-  /// Bottom padding on a scrollable so content clears the floating nav.
+  /// Bottom scroll padding so the last row clears the floating nav pill.
   static const double bottomSafe = 108;
 
-  /// Bottom padding on the workspace, which carries the 64dp dock above the
-  /// nav as well: 24 + 60 + 16 + 64, and a gap.
+  /// Bottom scroll padding on the workspace, which carries the collapsed
+  /// response dock as well as the nav pill.
   static const double bottomSafeDock = 196;
 }
 
-/// 8 · chip, 14 · thumb, 20 · card, 28 · sheet and the dock, full · pill.
+/// Corner radii.
 abstract final class Radii {
   static const double chip = 8;
+  static const double squircle = 12;
   static const double thumb = 14;
   static const double card = 20;
   static const double sheet = 28;
   static const double full = 999;
 
   static const BorderRadius chipR = BorderRadius.all(Radius.circular(chip));
+  static const BorderRadius squircleR = BorderRadius.all(
+    Radius.circular(squircle),
+  );
   static const BorderRadius thumbR = BorderRadius.all(Radius.circular(thumb));
   static const BorderRadius cardR = BorderRadius.all(Radius.circular(card));
   static const BorderRadius dockR = BorderRadius.all(Radius.circular(sheet));
@@ -49,24 +52,23 @@ abstract final class Radii {
   static const BorderRadius fullR = BorderRadius.all(Radius.circular(full));
 }
 
-/// One rounded outline set, 24dp glyphs, 48dp tap target.
+/// Icon sizing and tap target rules.
 abstract final class IconSpec {
   static const double size = 24;
   static const double small = 20;
   static const double tiny = 18;
 
-  /// The circle an icon action draws, which is Mull's: a 40dp disc with a 20dp
-  /// glyph, centred in the 48dp target. A disc the full 48 reads as a row of
-  /// buttons shouting over the title beside them.
+  /// 40dp glyph button disc centred inside a 48dp hit target.
   static const double button = 40;
 
-  /// Nav glyph and its 44dp target inside the pill.
+  /// Nav pill item hit width/height.
   static const double navTarget = 44;
   static const double tapTarget = 48;
 }
 
-/// Board 00, "spring for the finger, decelerate for the system".
+/// Motion timings, springs, and level resolution matching the Kuber kit.
 abstract final class Motion {
+  // ---- Effects (opacity, colour: never springs) ----
   static const Duration instant = Duration(milliseconds: 90);
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration navIndicator = Duration(milliseconds: 220);
@@ -76,46 +78,113 @@ abstract final class Motion {
   static const Duration navHide = Duration(milliseconds: 160);
   static const Duration snackEnter = Duration(milliseconds: 180);
   static const Duration snackExit = Duration(milliseconds: 140);
-
-  /// The dock hairline appears only if a request runs past this.
-  static const Duration sendHairline = Duration(milliseconds: 120);
-
-  /// Skeletons are only for work that runs past this.
-  static const Duration loadingThreshold = Duration(milliseconds: 250);
-
-  /// Anything the finger caused.
-  static const Curve spring = Curves.easeOutBack;
-
-  /// Anything the system caused.
-  static const Curve decelerate = Curves.easeOutCubic;
-  static const Curve standard = Curves.easeInOut;
-
-  /// Under OS reduced motion: transforms become cross-fades, springs go linear.
   static const Duration reducedFade = Duration(milliseconds: 90);
   static const Duration reducedSpring = Duration(milliseconds: 120);
+  static const Duration fxInstant = instant;
+  static const Duration fxFast = fast;
+  static const Duration fxDefault = Duration(milliseconds: 200);
+  static const Duration reflow = Duration(milliseconds: 230);
+  static const Duration digitRoll = Duration(milliseconds: 300);
 
-  static bool reduced(BuildContext context) {
-    final MediaQueryData mq = MediaQuery.of(context);
-    return mq.disableAnimations || mq.accessibleNavigation;
+  /// Delay before switching from send hairline to response dock motion.
+  static const Duration sendHairline = Duration(milliseconds: 120);
+
+  /// Minimum wait before showing a skeleton / loader (`250 ms`).
+  static const Duration loadingThreshold = Duration(milliseconds: 250);
+
+  // ---- Curves ----
+  static const Curve curveEffects = Cubic(0.33, 1, 0.68, 1);
+  static const Curve spring = Curves.easeOutBack;
+  static const Curve decelerate = curveEffects;
+  static const Curve standard = Curves.easeInOut;
+
+  // ---- Springs (mass 1, retargeted via SpringTo) ----
+  static final SpringDescription springFast =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6);
+  static final SpringDescription springDefault =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
+  static final SpringDescription springSlow =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: 0.8);
+  static final SpringDescription springStandard =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 0.9);
+  static final SpringDescription springSubtle =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 600, ratio: 1.0);
+
+  static final SpringCurve fastCurve = SpringCurve(springFast);
+  static final SpringCurve defaultCurve = SpringCurve(springDefault);
+  static final SpringCurve slowCurve = SpringCurve(springSlow);
+  static final SpringCurve standardCurve = SpringCurve(springStandard);
+  static final SpringCurve subtleCurve = SpringCurve(springSubtle);
+
+  static SpringDescription spatial(
+    MotionLevel level,
+    SpringDescription expressive,
+  ) => level == MotionLevel.subtle ? springSubtle : expressive;
+
+  static SpringCurve spatialCurve(MotionLevel level, SpringCurve expressive) =>
+      level == MotionLevel.subtle ? subtleCurve : expressive;
+
+  // ---- Stagger ----
+  static const Duration staggerStep = Duration(milliseconds: 30);
+  static const int staggerLimit = 6;
+
+  static Duration staggerDelay(int index) =>
+      staggerStep *
+      (index < 0 ? 0 : (index < staggerLimit ? index : staggerLimit - 1));
+
+  // ---- Theme Reveal ----
+  static const Duration themeReveal = Duration(milliseconds: 800);
+  static const Duration themeRevealSubtle = Duration(milliseconds: 500);
+  static const Curve themeRevealCurve = Curves.easeInOutSine;
+  static const Curve themeRevealSubtleCurve = Curves.easeInOutSine;
+
+  // ---- Press amounts ----
+  static const double pressScaleCard = 0.98;
+  static const double pressScaleSubtle = 0.99;
+  static const double pressScaleFab = 0.96;
+  static const double pressScaleChip = 0.96;
+  static const double buttonGroupWiden = 0.15;
+
+  /// Effective motion tier: automatic hardware RAM tier (`expressive` /
+  /// `subtle`), overridden to `off` when Android's "Remove animations" or
+  /// accessible navigation is enabled.
+  static MotionLevel levelOf(BuildContext context) {
+    final MotionScope? scope = MotionScope.maybeOf(context);
+    if (scope != null) return scope.level;
+    final bool sysOff =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
+    return sysOff ? MotionLevel.off : MotionLevel.expressive;
   }
 
-  /// Duration to actually use, honouring reduced motion.
+  /// True whenever motion is not Expressive (`Subtle` or `Off`).
+  static bool reduced(BuildContext context) =>
+      levelOf(context) != MotionLevel.expressive;
+
+  /// Duration matching [levelOf]: Off uses [reducedFade], Expressive/Subtle use [full].
   static Duration of(BuildContext context, Duration full) =>
-      reduced(context) ? reducedFade : full;
+      levelOf(context) == MotionLevel.off ? reducedFade : full;
 
   static Curve curveOf(BuildContext context, Curve full) =>
-      reduced(context) ? Curves.linear : full;
+      levelOf(context) == MotionLevel.off ? Curves.linear : full;
+
+  /// Sets variable `'wght'` variation alongside standard [FontWeight] mapping.
+  static TextStyle weightStyle(TextStyle base, double wght) => base.copyWith(
+    fontWeight: FontWeight.lerp(
+      FontWeight.w100,
+      FontWeight.w900,
+      ((wght - 100) / 800).clamp(0.0, 1.0),
+    ),
+    fontVariations: <FontVariation>[FontVariation('wght', wght)],
+  );
 }
 
-/// Depth lives in 1px outlines. Shadow exists on the nav pill and the New
-/// request button, and nowhere else.
 abstract final class Elevations {
   static const double navPill = 6;
   static const double navPillBlur = 18;
 }
 
-/// Board 00, "Pill geometry": 60 tall, inset 28 from each edge, 24 above the
-/// gesture bar, 44dp items spread evenly.
+/// Floating bottom nav pill geometry.
 abstract final class NavSpec {
   static const double height = 60;
   static const double inset = 28;
@@ -123,9 +192,22 @@ abstract final class NavSpec {
   static const double item = 44;
   static const double padding = 8;
 
-  /// Between two destinations inside the pill.
+  /// Gap between selected pill edge and neighbor items.
   static const double gap = 2;
 
-  /// How far the pill travels when it hides.
+  /// Off-screen distance used when hiding the bar while scrolling.
   static const double hideTravel = 96;
+}
+
+/// Thresholds and geometry for the morphing floating header pill.
+abstract final class HeaderThresholds {
+  static const double pillOn = 32;
+  static const double pillOff = 8;
+  static const double hideAfter = 16;
+  static const double showAfter = 8;
+  static const Duration stopDelay = Duration(milliseconds: 300);
+  static const double pillHeight = 56;
+  static const double pillMargin = 12;
+  static const double pillTop = 8;
+  static const double pillRadius = 28;
 }

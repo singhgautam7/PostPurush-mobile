@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/environment.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -80,120 +81,98 @@ class _EnvironmentEditorScreenState
     );
     if (!ok || !mounted) return;
     await ref.read(environmentsRepositoryProvider).delete(env.id);
-    if (mounted) context.go(Routes.environments);
+    if (mounted) context.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppHeader(
-              title: _isNew ? 'New environment' : 'Edit environment',
-              leading: AppIconButton(
-                icon: Icons.close_rounded,
-                onPressed: () => context.pop(),
-                semanticLabel: 'Cancel',
-                filled: false,
-              ),
+    return PageScaffold(
+      title: _isNew ? 'New environment' : 'Edit environment',
+      leading: AppIconButton(
+        icon: Icons.close_rounded,
+        onPressed: () => context.pop(),
+        semanticLabel: 'Cancel',
+        filled: false,
+      ),
+      bottomPadding: 112,
+      floating: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _name,
+        builder: (BuildContext context, TextEditingValue value, Widget? _) =>
+            AppButton(
+              label: _isNew ? 'Create and add variables' : 'Save',
+              icon: _isNew ? Icons.arrow_forward_rounded : Icons.check_rounded,
+              iconTrails: _isNew,
+              fullWidth: true,
+              onPressed: value.text.trim().isEmpty ? null : _submit,
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.screen,
-                  Space.md,
-                  Space.screen,
-                  Space.bottomSafe,
-                ),
-                children: <Widget>[
-                  Center(
-                    child: EnvTile(
-                      icon: _icon.glyph,
-                      colourIndex: _colour,
-                      size: 72,
-                      radius: Radii.sheet,
-                    ),
-                  ),
-                  const SizedBox(height: Space.xl),
-                  LabelledField(
-                    label: 'Name',
-                    controller: _name,
-                    hint: 'Staging',
-                    autofocus: _isNew,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _submit(),
-                  ),
-                  const SizedBox(height: Space.lg),
-                  RowGroup(
-                    children: <Widget>[
-                      AppRow(
-                        title: 'Icon',
-                        leading: EnvTile(
-                          icon: _icon.glyph,
-                          colourIndex: _colour,
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          size: IconSpec.size,
-                          color: c.iconMuted,
-                        ),
-                        onTap: _pickIcon,
-                      ),
-                      AppRow(
-                        title: 'Colour',
-                        subtitle: AppColors.catNames[
-                            _colour % AppColors.catNames.length],
-                        leading: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: c.cat(_colour),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          size: IconSpec.size,
-                          color: c.iconMuted,
-                        ),
-                        onTap: _pickColour,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.xl),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _name,
-                    builder: (BuildContext context, TextEditingValue value, Widget? _) =>
-                        AppButton(
-                          label: _isNew ? 'Create and add variables' : 'Save',
-                          icon: _isNew
-                              ? Icons.arrow_forward_rounded
-                              : Icons.check_rounded,
-                          iconTrails: _isNew,
-                          fullWidth: true,
-                          onPressed: value.text.trim().isEmpty ? null : _submit,
-                        ),
-                  ),
-                  if (!_isNew) ...<Widget>[
-                    const SizedBox(height: Space.xxl),
-                    AppButton(
-                      label: 'Delete environment',
-                      icon: Icons.delete_outline_rounded,
-                      type: AppButtonType.danger,
-                      fullWidth: true,
-                      onPressed: _delete,
-                    ),
-                  ],
-                ],
+      ),
+      children: <Widget>[
+        Center(
+          child: EnvTile(
+            icon: _icon.glyph,
+            colourIndex: _colour,
+            size: 72,
+            radius: Radii.sheet,
+          ),
+        ),
+        const SizedBox(height: Space.xl),
+        LabelledField(
+          label: 'Name',
+          controller: _name,
+          hint: 'Staging',
+          autofocus: _isNew,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: Space.lg),
+        RowGroup(
+          children: <Widget>[
+            AppRow(
+              title: 'Icon',
+              leading: EnvTile(
+                icon: _icon.glyph,
+                colourIndex: _colour,
               ),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: IconSpec.size,
+                color: c.iconMuted,
+              ),
+              onTap: _pickIcon,
+            ),
+            AppRow(
+              title: 'Colour',
+              subtitle:
+                  AppColors.catNames[_colour % AppColors.catNames.length],
+              leading: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: c.cat(_colour),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: IconSpec.size,
+                color: c.iconMuted,
+              ),
+              onTap: _pickColour,
             ),
           ],
         ),
-      ),
+        if (!_isNew) ...<Widget>[
+          const SizedBox(height: Space.xxl),
+          AppButton(
+            label: 'Delete environment',
+            icon: Icons.delete_outline_rounded,
+            type: AppButtonType.danger,
+            fullWidth: true,
+            onPressed: _delete,
+          ),
+        ],
+      ],
     );
   }
 
@@ -243,11 +222,14 @@ class _IconGrid extends StatelessWidget {
             button: true,
             selected: icon == current,
             label: icon.name,
-            child: InkWell(
-              // The Android click sound belongs to the system, not to a tool.
-              enableFeedback: false,
-              onTap: () => Navigator.of(context).pop(icon),
-              borderRadius: Radii.thumbR,
+            child: Pressable(
+              kind: PressKind.card,
+              restRadius: Radii.thumb,
+              child: InkWell(
+                enableFeedback: false,
+                splashFactory: NoSplash.splashFactory,
+                onTap: () => Navigator.of(context).pop(icon),
+                borderRadius: Radii.thumbR,
               child: Container(
                 width: 68,
                 height: 68,
@@ -266,6 +248,7 @@ class _IconGrid extends StatelessWidget {
                   color: icon == current ? c.cat(colour) : c.icon,
                 ),
               ),
+            ),
             ),
           ),
       ],

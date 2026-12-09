@@ -13,6 +13,7 @@ import '../../core/http/request_builder.dart';
 import '../../core/models/api_request.dart';
 import '../../core/models/api_response.dart';
 import '../../core/models/load_test.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palette.dart';
@@ -21,6 +22,7 @@ import '../../core/theme/typography.dart';
 import '../../core/util/format.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_header.dart';
+import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/cards.dart';
 import '../../core/widgets/chart_card.dart';
 import '../../core/widgets/chips.dart';
@@ -691,10 +693,12 @@ class _AssertionRow extends StatelessWidget {
     final AppColors c = context.colors;
     final bool failed = result != null && !result!.passed;
     final Color body = failed ? c.onDangerContainer : c.onSurface;
-    return InkWell(
-      // The Android click sound belongs to the system, not to a tool.
-      enableFeedback: false,
-      onTap: onEdit,
+    return Pressable(
+      kind: PressKind.row,
+      child: InkWell(
+        enableFeedback: false,
+        splashFactory: NoSplash.splashFactory,
+        onTap: onEdit,
       child: Container(
         color: failed ? c.dangerContainer : null,
         padding: const EdgeInsets.only(left: Space.lg, right: Space.xs),
@@ -756,6 +760,7 @@ class _AssertionRow extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -768,14 +773,12 @@ class _AssertionRow extends StatelessWidget {
       );
     }
     if (result == null) {
-      return IconButton(
+      return AppIconButton(
         onPressed: onDelete,
-        icon: Icon(
-          Icons.more_vert_rounded,
-          size: IconSpec.size,
-          color: c.iconMuted,
-        ),
-        tooltip: 'Delete this assertion',
+        icon: Icons.more_vert_rounded,
+        semanticLabel: 'Delete this assertion',
+        filled: false,
+        tint: c.iconMuted,
       );
     }
     return Icon(

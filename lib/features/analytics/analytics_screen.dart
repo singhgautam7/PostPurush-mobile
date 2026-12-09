@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,7 @@ import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../core/util/format.dart';
+import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_header.dart';
 import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/cards.dart';
@@ -131,7 +134,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           primaryIcon: Icons.add_rounded,
                           onPrimary: () {
                             ref.read(workspaceProvider.notifier).openBlank();
-                            context.go(Routes.workspace);
+                            context.push(Routes.workspace);
                           },
                           topPadding: 40,
                         )
@@ -241,14 +244,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             const SizedBox(height: Space.section),
                             SectionHeader(
                               label: 'Recent',
-                              trailing: TextButton(
+                              trailing: AppButton(
+                                label: 'See all in History',
+                                compact: true,
+                                type: AppButtonType.text,
                                 onPressed: () => context.push(Routes.history),
-                                child: Text(
-                                  'See all in History',
-                                  style: AppType.monoLabel.copyWith(
-                                    color: c.accent,
-                                  ),
-                                ),
                               ),
                             ),
                             const SizedBox(height: Space.row),
@@ -349,14 +349,14 @@ class _Recent extends ConsumerWidget {
             entry: e,
             onTap: () {
               ref.read(workspaceProvider.notifier).openFromHistory(e);
-              context.go(Routes.workspace);
+              context.push(Routes.workspace);
             },
             onReplay: () async {
               final WorkspaceController controller = ref.read(
                 workspaceProvider.notifier,
               );
               controller.openDraft(e.requestSnapshot);
-              if (context.mounted) context.go(Routes.workspace);
+              if (context.mounted) unawaited(context.push(Routes.workspace));
               await controller.send();
             },
           ),

@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ApiSample {
 
- HttpMethod get method; String get path; String get description;
+ HttpMethod get method; String get path; String get description; Map<String, String> get headers; String get body;
 /// Create a copy of ApiSample
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $ApiSampleCopyWith<ApiSample> get copyWith => _$ApiSampleCopyWithImpl<ApiSample>
 @override
 bool operator ==(Object other) {
   final _this = this as ApiSample;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ApiSample&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.description, _this.description) || other.description == _this.description));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ApiSample&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.description, _this.description) || other.description == _this.description)&&const DeepCollectionEquality().equals(other.headers, _this.headers)&&(identical(other.body, _this.body) || other.body == _this.body));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ApiSample;
-  return Object.hash(runtimeType,_this.method,_this.path,_this.description);
+  return Object.hash(runtimeType,_this.method,_this.path,_this.description,const DeepCollectionEquality().hash(_this.headers),_this.body);
 }
 
 @override
 String toString() {
   final _this = this as ApiSample;
-  return 'ApiSample(method: ${_this.method}, path: ${_this.path}, description: ${_this.description})';
+  return 'ApiSample(method: ${_this.method}, path: ${_this.path}, description: ${_this.description}, headers: ${_this.headers}, body: ${_this.body})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $ApiSampleCopyWith<$Res>  {
   factory $ApiSampleCopyWith(ApiSample value, $Res Function(ApiSample) _then) = _$ApiSampleCopyWithImpl;
 @useResult
 $Res call({
- HttpMethod method, String path, String description
+ HttpMethod method, String path, String description, Map<String, String> headers, String body
 });
 
 
@@ -71,11 +71,13 @@ class _$ApiSampleCopyWithImpl<$Res>
 
 /// Create a copy of ApiSample
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? path = null,Object? description = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? path = null,Object? description = null,Object? headers = null,Object? body = null,}) {
   return _then(ApiSample(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
 as HttpMethod,path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
+as String,headers: null == headers ? _self.headers : headers // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( HttpMethod method,  String path,  String description)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( HttpMethod method,  String path,  String description,  Map<String, String> headers,  String body)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ApiSample() when $default != null:
-return $default(_that.method,_that.path,_that.description);case _:
+return $default(_that.method,_that.path,_that.description,_that.headers,_that.body);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.method,_that.path,_that.description);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( HttpMethod method,  String path,  String description)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( HttpMethod method,  String path,  String description,  Map<String, String> headers,  String body)  $default,) {final _that = this;
 switch (_that) {
 case _ApiSample():
-return $default(_that.method,_that.path,_that.description);case _:
+return $default(_that.method,_that.path,_that.description,_that.headers,_that.body);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.method,_that.path,_that.description);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( HttpMethod method,  String path,  String description)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( HttpMethod method,  String path,  String description,  Map<String, String> headers,  String body)?  $default,) {final _that = this;
 switch (_that) {
 case _ApiSample() when $default != null:
-return $default(_that.method,_that.path,_that.description);case _:
+return $default(_that.method,_that.path,_that.description,_that.headers,_that.body);case _:
   return null;
 
 }
@@ -217,12 +219,20 @@ return $default(_that.method,_that.path,_that.description);case _:
 @JsonSerializable()
 
 class _ApiSample implements ApiSample {
-  const _ApiSample({this.method = HttpMethod.get, this.path = '', this.description = ''});
+  const _ApiSample({this.method = HttpMethod.get, this.path = '', this.description = '',  Map<String, String> headers = const <String, String>{}, this.body = ''}): _headers = headers;
   factory _ApiSample.fromJson(Map<String, dynamic> json) => _$ApiSampleFromJson(json);
 
 @override@JsonKey() final  HttpMethod method;
 @override@JsonKey() final  String path;
 @override@JsonKey() final  String description;
+ final  Map<String, String> _headers;
+@override@JsonKey() Map<String, String> get headers {
+  if (_headers is EqualUnmodifiableMapView) return _headers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_headers);
+}
+
+@override@JsonKey() final  String body;
 
 /// Create a copy of ApiSample
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ApiSample&&(identical(other.method, method) || other.method == method)&&(identical(other.path, path) || other.path == path)&&(identical(other.description, description) || other.description == description));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ApiSample&&(identical(other.method, method) || other.method == method)&&(identical(other.path, path) || other.path == path)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.headers, _headers)&&(identical(other.body, body) || other.body == body));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,method,path,description);
+    return Object.hash(runtimeType,method,path,description,const DeepCollectionEquality().hash(_headers),body);
 }
 
 @override
 String toString() {
-    return 'ApiSample(method: $method, path: $path, description: $description)';
+    return 'ApiSample(method: $method, path: $path, description: $description, headers: $headers, body: $body)';
 }
 
 
@@ -259,7 +269,7 @@ abstract mixin class _$ApiSampleCopyWith<$Res> implements $ApiSampleCopyWith<$Re
   factory _$ApiSampleCopyWith(_ApiSample value, $Res Function(_ApiSample) _then) = __$ApiSampleCopyWithImpl;
 @override @useResult
 $Res call({
- HttpMethod method, String path, String description
+ HttpMethod method, String path, String description, Map<String, String> headers, String body
 });
 
 
@@ -276,11 +286,13 @@ class __$ApiSampleCopyWithImpl<$Res>
 
 /// Create a copy of ApiSample
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? path = null,Object? description = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? path = null,Object? description = null,Object? headers = null,Object? body = null,}) {
   return _then(_ApiSample(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
 as HttpMethod,path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
+as String,headers: null == headers ? _self._headers : headers // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

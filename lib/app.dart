@@ -2,23 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/motion/motion.dart';
 import 'core/routing/router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/palette.dart';
 import 'core/util/wallpaper_seed.dart';
 import 'features/settings/settings_controller.dart';
 
-/// The theme for one brightness, from the settings and, with dynamic colour on,
-/// the wallpaper seed.
-///
-/// Both branches go through the cache in [AppTheme], so a rebuild is a map
-/// lookup. Settings were read synchronously before the first frame, which is
-/// what stops the default theme flashing on launch.
+/// Builds the [ThemeData] for one [brightness] from settings and wallpaper seed.
 ThemeData themeFor(AppSettings s, Color? seed, Brightness brightness) {
   final Tone tone = s.toneFor(brightness);
-  return seed == null
-      ? AppTheme.of(s.family, tone)
-      : AppTheme.fromSeed(seed, tone);
+  return !s.dynamicColor || seed == null
+      ? AppTheme.of(s.family, tone, expressive: s.expressiveColors)
+      : AppTheme.fromSeed(seed, tone, expressive: s.expressiveColors);
 }
 
 class PostPurushApp extends ConsumerStatefulWidget {
@@ -38,8 +34,7 @@ class _PostPurushAppState extends ConsumerState<PostPurushApp> {
   @override
   Widget build(BuildContext context) {
     final AppSettings settings = ref.watch(settingsProvider);
-    // Dynamic colour takes one seed from the OS; every other role is derived
-    // exactly as a bundled family's would be, so the two never diverge.
+    ref.watch(hapticsEnabledProvider);
     final Color? seed = settings.dynamicColor
         ? ref.watch(wallpaperSeedProvider).value
         : null;
@@ -47,10 +42,43 @@ class _PostPurushAppState extends ConsumerState<PostPurushApp> {
     return MaterialApp.router(
       title: 'PostPurush',
       debugShowCheckedModeBanner: false,
-      routerConfig: _router,
       themeMode: settings.themeMode,
+      themeAnimationDuration: Duration.zero,
       theme: themeFor(settings, seed, Brightness.light),
       darkTheme: themeFor(settings, seed, Brightness.dark),
+      routerConfig: _router,
+      builder: (BuildContext context, Widget? child) {
+        final MediaQueryData mq = MediaQuery.of(context);
+        final MediaQueryData scaled = settings.textScale == 1.0
+            ? mq
+            : mq.copyWith(
+                textScaler: TextScaler.linear(
+                  (mq.textScaler.scale(1.0) * settings.textScale).clamp(
+                    0.75,
+                    2.0,
+                  ),
+                ),
+              );
+        return MediaQuery(
+          data: scaled,
+          child: MotionScopeHost(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (ScrollNotification n) {
+                if (n is ScrollStartNotification ||
+                    n is ScrollUpdateNotification) {
+                  AppHaptics.scrolling = true;
+                } else if (n is ScrollEndNotification) {
+                  AppHaptics.scrolling = false;
+                }
+                return false;
+              },
+              child: ThemeRipple(
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

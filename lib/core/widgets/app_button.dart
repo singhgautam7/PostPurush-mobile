@@ -1,33 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'dashed_border.dart';
 
+/// Button emphasis variants aligned with Kuber plus PostPurush's `text`.
 enum AppButtonType {
-  /// Accent fill. One per surface.
   primary,
-
-  /// Filled, quiet; sits next to a primary.
   secondary,
-
-  /// 1px outline on the page surface, which is the board's Cancel.
   outlined,
-
-  /// Dashed: "add another one of these".
   dotted,
-
-  /// The danger well. There are no filled red buttons.
   danger,
-
-  /// Label only, in the accent: "Add header", "Add parameter".
   text,
+  muted;
+
+  static const AppButtonType outline = AppButtonType.outlined;
 }
 
-/// The one button. Height, radius, padding and label all come from tokens, so
-/// a button in a sheet can never drift from a button on a page.
+/// Stadium button (`56dp` large / `40dp` compact) with tactile spring corner
+/// morph (`28->12` large, `20->8` compact), `12%/38%` disabled states, and
+/// [ShapeLoader] loading state.
 class AppButton extends StatelessWidget {
   const AppButton({
     required this.label,
@@ -38,144 +33,191 @@ class AppButton extends StatelessWidget {
     this.compact = false,
     this.filledIcon = false,
     this.iconTrails = false,
+    this.width,
+    this.padding,
+    this.isLoading = false,
+    this.filled = false,
     super.key,
   });
 
   final String label;
-
-  /// Null disables the button.
   final VoidCallback? onPressed;
   final AppButtonType type;
   final IconData? icon;
   final bool fullWidth;
-
-  /// The 36dp inline form the board uses for a quick action chip.
   final bool compact;
-
-  /// A filled glyph, as the board draws Send and the Try bolt.
   final bool filledIcon;
-
-  /// The glyph sits after the label rather than before it, which is how the
-  /// board draws a forward action: "Next →", "Get started →".
   final bool iconTrails;
+  final double? width;
+  final EdgeInsetsGeometry? padding;
+  final bool isLoading;
+  final bool filled;
+
+  static const double _large = 56;
+  static const double _small = 40;
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    final bool disabled = onPressed == null;
-    final _Skin skin = _skin(c);
-    final double height = compact ? 36 : 48;
+    final bool large = !compact;
+    final double h = large ? _large : _small;
+    final bool disabled = onPressed == null || isLoading;
 
-    final Widget glyph = Icon(
-      icon,
-      size: compact ? IconSpec.tiny : IconSpec.small,
-      color: skin.fg,
-      fill: filledIcon ? 1 : 0,
-    );
+    final Color zero = c.surface.withValues(alpha: 0);
+    var (Color bg, Color fg, BorderSide side) = switch (type) {
+      AppButtonType.primary => (c.primary, c.onPrimary, BorderSide.none),
+      AppButtonType.secondary => (
+        c.primaryContainer,
+        c.onPrimaryContainer,
+        BorderSide.none,
+      ),
+      AppButtonType.outlined => (
+        zero,
+        c.onSurface,
+        BorderSide(color: c.outline),
+      ),
+      AppButtonType.danger => filled
+          ? (c.danger, c.onPrimary, BorderSide.none)
+          : (c.dangerContainer, c.onDangerContainer, BorderSide.none),
+      AppButtonType.dotted => (
+        zero,
+        c.onSurfaceVariant,
+        BorderSide.none,
+      ),
+      AppButtonType.text => (zero, c.accent, BorderSide.none),
+      AppButtonType.muted => (
+        zero,
+        c.onSurfaceMuted,
+        BorderSide.none,
+      ),
+    };
+
+    if (disabled && !isLoading) {
+      final bool hollow =
+          type == AppButtonType.outlined ||
+          type == AppButtonType.dotted ||
+          type == AppButtonType.text ||
+          type == AppButtonType.muted;
+      bg = hollow ? zero : c.onSurface.withValues(alpha: 0.12);
+      fg = c.onSurface.withValues(alpha: 0.38);
+      if (type == AppButtonType.outlined) {
+        side = BorderSide(color: c.onSurface.withValues(alpha: 0.12));
+      }
+    }
+
+    final TextStyle textStyle = (large ? AppType.buttonLarge : AppType.buttonSmall)
+        .copyWith(color: fg);
+    final Widget iconWidget = filledIcon && type == AppButtonType.primary
+        ? Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            child: Icon(icon, size: 15, color: bg),
+          )
+        : Icon(icon, size: 20, color: fg);
+
     final Widget content = Row(
-      mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
-      spacing: Space.sm,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (icon != null && !iconTrails) glyph,
+        if (isLoading)
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: ShapeLoader(size: 20, color: fg),
+          )
+        else if (icon != null && !iconTrails) ...<Widget>[
+          iconWidget,
+          const SizedBox(width: 8),
+        ],
+        if (isLoading) const SizedBox(width: 8),
         Flexible(
           child: Text(
             label,
-            maxLines: 1,
+            style: textStyle,
             overflow: TextOverflow.ellipsis,
-            style: (compact ? AppType.chipLabel : AppType.titleMedium)
-                .copyWith(color: skin.fg),
+            maxLines: 1,
           ),
         ),
-        if (icon != null && iconTrails) glyph,
+        if (!isLoading && icon != null && iconTrails) ...<Widget>[
+          const SizedBox(width: 8),
+          iconWidget,
+        ],
       ],
     );
 
-    final bool dashed = type == AppButtonType.dotted;
-    Widget button = ConstrainedBox(
-      // A minimum, not a fixed height: the pill grows with its text.
-      constraints: BoxConstraints(
-        minHeight: height,
-        minWidth: fullWidth ? double.infinity : 0,
-      ),
-      child: Material(
-        color: skin.bg,
-        shape: StadiumBorder(
-          side: skin.border == null || dashed
-              ? BorderSide.none
-              : BorderSide(color: skin.border!),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // The Android click sound belongs to the system, not to a tool.
-          enableFeedback: false,
-          onTap: onPressed,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              icon == null || iconTrails
-                  ? (compact ? 14 : 22)
-                  : (compact ? 10 : 16),
-              Space.xs,
-              icon != null && iconTrails
-                  ? (compact ? 10 : 16)
-                  : (compact ? 14 : 22),
-              Space.xs,
-            ),
-            child: content,
+    final Duration fade = Motion.levelOf(context) == MotionLevel.off
+        ? Motion.fxInstant
+        : Motion.fxFast;
+    final double hPad =
+        type == AppButtonType.text
+            ? Space.md
+            : (large && (width == null || width! >= 120) ? 24 : 16);
+    final EdgeInsetsGeometry pad = padding ?? EdgeInsets.symmetric(horizontal: hPad);
+
+    final Widget button = Pressable(
+      kind: PressKind.button,
+      enabled: !disabled,
+      haptic: false,
+      restRadius: h / 2,
+      pressedRadius: large ? 12 : 8,
+      builder: (BuildContext context, double radius, double _) {
+        final RoundedRectangleBorder shape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: side,
+        );
+        Widget b = ConstrainedBox(
+          constraints: BoxConstraints(minHeight: h),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: bg),
+            duration: fade,
+            curve: Motion.curveEffects,
+            builder: (BuildContext context, Color? color, Widget? child) =>
+                Material(
+                  color: color,
+                  animationDuration: Duration.zero,
+                  shape: shape,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    enableFeedback: false,
+                    splashFactory: NoSplash.splashFactory,
+                    onTap: disabled
+                        ? null
+                        : () {
+                            AppHaptics.tick();
+                            onPressed?.call();
+                          },
+                    child: Padding(padding: pad, child: child),
+                  ),
+                ),
+            child: Center(widthFactor: 1, heightFactor: 1, child: content),
           ),
-        ),
-      ),
+        );
+        if (type == AppButtonType.dotted) {
+          b = CustomPaint(
+            foregroundPainter: DashedBorderPainter(c.outline, radius: radius),
+            child: b,
+          );
+        }
+        return b;
+      },
     );
-    if (dashed && !disabled) {
-      button = CustomPaint(
-        foregroundPainter: DashedBorderPainter(skin.border!),
-        child: button,
-      );
-    }
+
     return Semantics(
       button: true,
       enabled: !disabled,
-      label: label,
-      // The board draws every disabled control at 38%, buttons included.
-      child: Opacity(opacity: disabled ? 0.38 : 1, child: button),
+      child: SizedBox(
+        width: fullWidth ? double.infinity : width,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: h),
+          child: button,
+        ),
+      ),
     );
   }
-
-  _Skin _skin(AppColors c) => switch (type) {
-    AppButtonType.primary => _Skin(bg: c.primary, fg: c.onPrimary),
-    AppButtonType.secondary => _Skin(
-      bg: c.surfaceContainerHigh,
-      fg: c.onSurface,
-      border: c.outline,
-    ),
-    AppButtonType.outlined => _Skin(
-      bg: Colors.transparent,
-      fg: c.onSurface,
-      border: c.outline,
-    ),
-    AppButtonType.dotted => _Skin(
-      bg: Colors.transparent,
-      fg: c.onSurfaceVariant,
-      border: c.outline,
-    ),
-    AppButtonType.danger => _Skin(
-      bg: c.dangerContainer,
-      fg: c.onDangerContainer,
-    ),
-    AppButtonType.text => _Skin(bg: Colors.transparent, fg: c.accent),
-  };
 }
 
-class _Skin {
-  const _Skin({required this.bg, required this.fg, this.border});
-
-  final Color bg;
-  final Color fg;
-  final Color? border;
-}
-
-/// The full-width accent row that closes a card: "Add header", "Add parameter",
-/// "Add variable", "New folder". 52dp, a 24dp glyph and an accent label.
+/// Dashed outline "add row" button.
 class AddRowButton extends StatelessWidget {
   const AddRowButton({
     required this.label,
@@ -189,83 +231,36 @@ class AddRowButton extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        // The Android click sound belongs to the system, not to a tool.
-        enableFeedback: false,
-        onTap: onPressed,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-          alignment: Alignment.centerLeft,
-          child: Row(
-            spacing: Space.sm,
-            children: <Widget>[
-              Icon(icon, size: IconSpec.size, color: c.accent),
-              Text(
-                label,
-                style: AppType.titleMedium.copyWith(color: c.accent),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppButton(
+    label: label,
+    icon: icon,
+    onPressed: onPressed,
+    type: AppButtonType.dotted,
+    fullWidth: true,
+  );
 }
 
-/// The New request button on Folders: 56dp tall, radius 20, `primary`, the
-/// one shadow besides the nav pill. Long-press keeps the quick actions.
+/// Full-width primary CTA for bottom bars and form pages.
 class PrimaryActionButton extends StatelessWidget {
   const PrimaryActionButton({
     required this.label,
-    required this.icon,
     required this.onPressed,
-    this.onLongPress,
+    this.icon,
+    this.isLoading = false,
     super.key,
   });
 
   final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final VoidCallback? onLongPress;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isLoading;
 
   @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: c.primary,
-        borderRadius: Radii.cardR,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // The Android click sound belongs to the system, not to a tool.
-          enableFeedback: false,
-          onTap: onPressed,
-          onLongPress: onLongPress,
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.only(left: Space.lg, right: Space.screen),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: Space.row,
-              children: <Widget>[
-                Icon(icon, size: IconSpec.size, color: c.onPrimary),
-                Text(
-                  label,
-                  style: AppType.titleMedium.copyWith(color: c.onPrimary),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppButton(
+    label: label,
+    icon: icon,
+    onPressed: onPressed,
+    isLoading: isLoading,
+    fullWidth: true,
+  );
 }

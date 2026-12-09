@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/transitions.dart';
 import '../../core/models/api_request.dart';
 import '../../core/models/explore_api.dart';
 import '../../core/models/folder.dart';
 import '../../core/models/history_entry.dart';
+import '../../core/motion/motion.dart';
 import '../../core/providers.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -28,7 +28,9 @@ enum _Scope { requests, history, apis }
 /// Board 1.3. One query covers saved requests, history and the Explore
 /// catalogue, with a count on each segment.
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({this.focusToken, super.key});
+
+  final String? focusToken;
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -36,11 +38,22 @@ class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _query = TextEditingController();
+  final FocusNode _focus = FocusNode();
   _Scope _scope = _Scope.requests;
+
+  @override
+  void didUpdateWidget(SearchScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusToken != null &&
+        widget.focusToken != oldWidget.focusToken) {
+      _focus.requestFocus();
+    }
+  }
 
   @override
   void dispose() {
     _query.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -79,69 +92,55 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     };
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const AppHeader(title: 'Search'),
-            Padding(
+      backgroundColor: c.surface,
+      body: HeaderPage(
+        scrollAway: true,
+        header: const AppHeader(title: 'Search'),
+        body: CustomScrollView(
+          slivers: <Widget>[
+            HeaderPage.searchGap(),
+            HeaderSearchBar(
+              child: SearchField(
+                controller: _query,
+                focusNode: _focus,
+                inHeaderPill: true,
+                hint: 'Search requests, history and APIs',
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 Space.screen,
-                Space.xs,
+                0,
                 Space.screen,
                 Space.md,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: Space.lg,
-                children: <Widget>[
-                  SearchField(
-                    controller: _query,
-                    hint: 'Search requests, history and APIs',
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  SegmentedToggle<_Scope>(
-                    options: const <(_Scope, String)>[
-                      (_Scope.requests, 'Requests'),
-                      (_Scope.history, 'History'),
-                      (_Scope.apis, 'APIs'),
-                    ],
-                    badges: <Object?, String>{
-                      _Scope.requests: '${requests.length}',
-                      _Scope.history: '${history.length}',
-                      _Scope.apis: '${apis.length}',
-                    },
-                    selected: _scope,
-                    onChanged: (_Scope value) => setState(() => _scope = value),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              // The three scopes occupy the same area, so the swap is a
-              // cross-fade rather than a cut.
-              child: AppSwitcher(
-                child: KeyedSubtree(
-                  key: ValueKey<_Scope>(_scope),
-                  child: q.isEmpty && _scope == _Scope.apis
-                      ? const _Hint(
-                          text:
-                              'Type to search the bundled catalogue of public '
-                              'APIs.',
-                        )
-                      : _results(q, requests, history, apis, folderNames, c),
+              sliver: SliverToBoxAdapter(
+                child: SegmentedToggle<_Scope>(
+                  options: const <(_Scope, String)>[
+                    (_Scope.requests, 'Requests'),
+                    (_Scope.history, 'History'),
+                    (_Scope.apis, 'APIs'),
+                  ],
+                  badges: <Object?, String>{
+                    _Scope.requests: '${requests.length}',
+                    _Scope.history: '${history.length}',
+                    _Scope.apis: '${apis.length}',
+                  },
+                  selected: _scope,
+                  onChanged: (_Scope value) => setState(() => _scope = value),
                 ),
               ),
             ),
+            ..._resultsSlivers(q, requests, history, apis, folderNames, c),
+            const SliverToBoxAdapter(child: SizedBox(height: Space.bottomSafe)),
           ],
         ),
       ),
-      backgroundColor: c.surface,
     );
   }
 
-  Widget _results(
+  List<Widget> _resultsSlivers(
     String q,
     List<ApiRequest> requests,
     List<HistoryEntry> history,
@@ -152,116 +151,135 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     switch (_scope) {
       case _Scope.requests:
         if (requests.isEmpty) {
-          return _Hint(
-            text: q.isEmpty
-                ? 'Your saved requests show up here.'
-                : 'No saved request matches "$q".',
-          );
-        }
-        return _Results(
-          itemCount: requests.length,
-          itemBuilder: (BuildContext context, int i) {
-            final ApiRequest r = requests[i];
-            return InkWell(
-              // The Android click sound belongs to the system, not to a tool.
-              enableFeedback: false,
-              onTap: () {
-                ref.read(workspaceProvider.notifier).open(r);
-                context.go(Routes.workspace);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.lg,
-                  vertical: Space.md,
-                ),
-                child: Row(
-                  spacing: Space.md,
-                  children: <Widget>[
-                    MethodChip(r.method),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 3,
-                        children: <Widget>[
-                          Text(
-                            r.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.titleMedium.copyWith(
-                              color: c.onSurface,
-                            ),
-                          ),
-                          _Highlighted(
-                            text: Fmt.bareUrl(r.url),
-                            query: q,
-                          ),
-                          if (r.folderId != null)
-                            Text(
-                              folderNames[r.folderId] ?? 'Deleted folder',
-                              style: AppType.monoLabel.copyWith(
-                                color: c.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+          return <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _Hint(
+                text: q.isEmpty
+                    ? 'Your saved requests show up here.'
+                    : 'No saved request matches "$q".',
               ),
-            );
-          },
-        );
+            ),
+          ];
+        }
+        return <Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+            sliver: SliverRowGroup(
+              itemCount: requests.length,
+              itemBuilder: (BuildContext context, int i) {
+                final ApiRequest r = requests[i];
+                return Pressable(
+                  kind: PressKind.row,
+                  onTap: () {
+                    ref.read(workspaceProvider.notifier).open(r);
+                    context.push(Routes.workspace);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.lg,
+                      vertical: Space.md,
+                    ),
+                    child: Row(
+                      spacing: Space.md,
+                      children: <Widget>[
+                        MethodChip(r.method),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: <Widget>[
+                              Text(
+                                r.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.titleMedium.copyWith(
+                                  color: c.onSurface,
+                                ),
+                              ),
+                              _Highlighted(
+                                text: Fmt.bareUrl(r.url),
+                                query: q,
+                              ),
+                              if (r.folderId != null)
+                                Text(
+                                  folderNames[r.folderId] ?? 'Deleted folder',
+                                  style: AppType.monoLabel.copyWith(
+                                    color: c.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ];
       case _Scope.history:
         if (history.isEmpty) {
-          return _Hint(
-            text: q.isEmpty
-                ? 'Everything you send shows up here.'
-                : 'Nothing in history matches "$q".',
-          );
+          return <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _Hint(
+                text: q.isEmpty
+                    ? 'Everything you send shows up here.'
+                    : 'Nothing in history matches "$q".',
+              ),
+            ),
+          ];
         }
-        // Capped at 60 before, because every row was built at once. Lazy now,
-        // so the whole match set can stand.
-        return _Results(
-          itemCount: history.length,
-          itemBuilder: (BuildContext context, int i) => HistoryRow(
-            entry: history[i],
-            onTap: () {
-              ref.read(workspaceProvider.notifier).openFromHistory(history[i]);
-              context.go(Routes.workspace);
-            },
+        return <Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+            sliver: SliverRowGroup(
+              itemCount: history.length,
+              itemBuilder: (BuildContext context, int i) => HistoryRow(
+                entry: history[i],
+                onTap: () {
+                  ref
+                      .read(workspaceProvider.notifier)
+                      .openFromHistory(history[i]);
+                  context.push(Routes.workspace);
+                },
+              ),
+            ),
           ),
-        );
+        ];
       case _Scope.apis:
-        if (apis.isEmpty) return _Hint(text: 'No API matches "$q".');
-        return _Results(
-          itemCount: apis.length,
-          itemBuilder: (BuildContext context, int i) => ApiRow(api: apis[i]),
-        );
+        if (q.isEmpty) {
+          return const <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _Hint(
+                text: 'Type to search the bundled catalogue of public APIs.',
+              ),
+            ),
+          ];
+        }
+        if (apis.isEmpty) {
+          return <Widget>[
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _Hint(text: 'No API matches "$q".'),
+            ),
+          ];
+        }
+        return <Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+            sliver: SliverRowGroup(
+              itemCount: apis.length,
+              itemBuilder: (BuildContext context, int i) =>
+                  ApiRow(api: apis[i]),
+            ),
+          ),
+        ];
     }
   }
-}
-
-/// The one shape every scope's results take: the group's outline and
-/// hairlines, built a screenful at a time.
-///
-/// It was a Column of every match inside a ListView, which built hundreds of
-/// rows on each keystroke and is why two of the scopes used to stop at 60.
-class _Results extends StatelessWidget {
-  const _Results({required this.itemCount, required this.itemBuilder});
-
-  final int itemCount;
-  final NullableIndexedWidgetBuilder itemBuilder;
-
-  @override
-  Widget build(BuildContext context) => CustomScrollView(
-    slivers: <Widget>[
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-        sliver: SliverRowGroup(itemCount: itemCount, itemBuilder: itemBuilder),
-      ),
-      const SliverToBoxAdapter(child: SizedBox(height: Space.bottomSafe)),
-    ],
-  );
 }
 
 /// A match tinted the way the board tints it: `primaryContainer` behind the run

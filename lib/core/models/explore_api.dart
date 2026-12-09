@@ -37,6 +37,8 @@ abstract class ApiSample with _$ApiSample {
     @Default(HttpMethod.get) HttpMethod method,
     @Default('') String path,
     @Default('') String description,
+    @Default(<String, String>{}) Map<String, String> headers,
+    @Default('') String body,
   }) = _ApiSample;
 
   factory ApiSample.fromJson(Map<String, dynamic> json) =>
@@ -67,6 +69,15 @@ extension ExploreApiX on ExploreApi {
   /// "Ready to call" on the board: nothing stands between opening it and
   /// getting an answer.
   bool get readyToCall => auth == ApiAuth.none;
+
+  /// Whether any sample demonstrates a state-mutating method.
+  bool get hasWrites => samples.any(
+    (ApiSample s) =>
+        s.method == HttpMethod.post ||
+        s.method == HttpMethod.put ||
+        s.method == HttpMethod.patch ||
+        s.method == HttpMethod.delete,
+  );
 
   /// "no auth · https · api.open-meteo.com", as a row prints it.
   String get metaLine => <String>[

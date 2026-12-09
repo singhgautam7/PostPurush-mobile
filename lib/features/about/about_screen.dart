@@ -18,16 +18,14 @@ import '../../core/widgets/section_header.dart';
 import '../more/more_screen.dart';
 import 'app_mark.dart';
 
-/// Board 8. The local-first statement is the main content, with the usual rows
-/// below it.
+/// Board 8. The local-first statement is the main content, with Legal and
+/// Developer rows below it.
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppColors c = context.colors;
-    // Null until the channel answers, and off-device for good: the constants
-    // are the fallback, never the source.
     final AppVersion? version = ref.watch(appVersionProvider).value;
     return PageScaffold(
       title: 'About',
@@ -59,7 +57,8 @@ class AboutScreen extends ConsumerWidget {
         const SizedBox(height: Space.xl),
         Text(
           'PostPurush stores everything on your device. No accounts, no sync, '
-          'no tracking. It makes only the API requests you send.',
+          'no tracking. Network checks and HTTP calls run only when you start '
+          'them.',
           style: AppType.body.copyWith(height: 1.6, color: c.onSurface),
         ),
         const SizedBox(height: Space.section),
@@ -74,9 +73,9 @@ class AboutScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.privacy),
             ),
             _AboutRow(
-              icon: Icons.lock_outline_rounded,
+              icon: Icons.security_rounded,
               title: 'Permissions',
-              subtitle: 'One, and what it is for',
+              subtitle: 'Internet and network state',
               onTap: () => context.push(Routes.permissions),
             ),
           ],
@@ -133,8 +132,6 @@ class AboutScreen extends ConsumerWidget {
     );
   }
 
-  /// Hands the link to the browser, and falls back to the clipboard on a
-  /// device with nothing registered to open it.
   static Future<void> _open(BuildContext context, String url) async {
     final bool opened = await launchUrl(
       Uri.parse(url),
@@ -146,8 +143,6 @@ class AboutScreen extends ConsumerWidget {
   }
 }
 
-/// One row of About: a glyph, a label, an optional line, and the chevron that
-/// says whether the tap stays in the app or leaves it.
 class _AboutRow extends StatelessWidget {
   const _AboutRow({
     required this.icon,
@@ -180,7 +175,6 @@ class _AboutRow extends StatelessWidget {
   }
 }
 
-/// The line that closes About, as it does in the rest of the family.
 class MadeInIndia extends StatelessWidget {
   const MadeInIndia({super.key});
 
@@ -192,38 +186,48 @@ class MadeInIndia extends StatelessWidget {
   );
 }
 
-/// What the app asks Android for, and what each one buys. One permission, so
-/// the page is short on purpose: a list of one is the point being made.
+/// Permissions declared by PostPurush and what each permission covers.
 class PermissionsScreen extends StatelessWidget {
   const PermissionsScreen({super.key});
 
-  static const List<(IconData, String, String)> _entries =
-      <(IconData, String, String)>[
+  static const List<(IconData, String, String, String)> _entries =
+      <(IconData, String, String, String)>[
         (
           Icons.cloud_outlined,
           'Internet',
-          'The one permission PostPurush declares. It is what sends the '
-              'requests you compose, and it is used for nothing else: no '
-              'account, no sync, no analytics, no ads. A request goes to the '
-              'host you typed and nowhere near a server of ours, because there '
-              'is no server of ours.',
+          'android.permission.INTERNET · Declared',
+          'Sends HTTP requests you compose, runs user-started load tests, and '
+              'powers the Network & Speed inspector (speed tests to '
+              'speed.cloudflare.com and DNS/TLS checks) only when you tap to '
+              'start them. Never runs in the background.',
+        ),
+        (
+          Icons.wifi_find_outlined,
+          'Network state',
+          'android.permission.ACCESS_NETWORK_STATE · Declared',
+          'Reads current interface and connectivity status locally (Wi-Fi, '
+              'cellular or offline and local IP interfaces) inside Network & '
+              'Speed without transmitting anything.',
         ),
         (
           Icons.folder_open_outlined,
-          'Files',
-          'Not declared. Importing a folder and saving an export both go '
-              'through the Android file picker, which hands over the one file '
-              'you chose and nothing around it.',
+          'Files (backup & import)',
+          'System picker only · Not declared',
+          'Importing backups, Postman collections or cURL batches, and saving '
+              'exports use Android Storage Access Framework via the system '
+              'picker so PostPurush only reads the file you pick.',
         ),
         (
           Icons.notifications_none_rounded,
           'Notifications',
-          'Not requested. PostPurush never notifies you.',
+          'Not requested',
+          'PostPurush runs no background jobs or push notifications.',
         ),
         (
           Icons.my_location_outlined,
           'Location, contacts, camera, microphone',
-          'None of them are requested, and none are used.',
+          'Not requested',
+          'None of these are requested or accessed.',
         ),
       ];
 
@@ -233,23 +237,31 @@ class PermissionsScreen extends StatelessWidget {
     return PageScaffold(
       title: 'Permissions',
       children: <Widget>[
-        for (final (IconData icon, String title, String body) in _entries)
+        for (final (IconData icon, String title, String badge, String body)
+            in _entries)
           Padding(
             padding: const EdgeInsets.only(bottom: Space.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: Space.sm,
+              spacing: Space.xs,
               children: <Widget>[
                 Row(
                   spacing: Space.sm,
                   children: <Widget>[
                     Icon(icon, size: IconSpec.small, color: c.iconMuted),
-                    Text(
-                      title,
-                      style: AppType.titleMedium.copyWith(color: c.onSurface),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppType.titleMedium.copyWith(color: c.onSurface),
+                      ),
                     ),
                   ],
                 ),
+                Text(
+                  badge,
+                  style: AppType.monoLabel.copyWith(color: c.accent),
+                ),
+                const SizedBox(height: 2),
                 Text(
                   body,
                   style: AppType.body.copyWith(
@@ -261,8 +273,9 @@ class PermissionsScreen extends StatelessWidget {
             ),
           ),
         Text(
-          'Android settings can revoke any of this at any time. Without '
-          'internet access the app still opens, and every request fails.',
+          'Android settings can revoke network access at any time. Without '
+          'internet access the app still opens and offline Dev Tools, saved '
+          'folders, and history continue to work.',
           style: AppType.monoLabel.copyWith(color: c.onSurfaceMuted),
         ),
       ],
@@ -270,7 +283,7 @@ class PermissionsScreen extends StatelessWidget {
   }
 }
 
-/// The privacy page, which is the policy in the repository, said briefly.
+/// The privacy page, aligned with PRIVACY_POLICY.md.
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
 
@@ -301,24 +314,29 @@ class PrivacyScreen extends StatelessWidget {
         paragraph(
           'The short version',
           'Your requests, folders, environments and history are stored on '
-              'this device and nowhere else. There is no account, no sync, and no '
-              'server of ours for them to go to.',
+              'this device and nowhere else. There is no account, no sync, and '
+              'no server of ours for them to go to.',
         ),
         paragraph(
           'What leaves the device',
-          'Three things, and you start all of them. The API requests you press '
-              'Send on, which go to the server whose URL you typed. A '
-              'documentation link, when you tap one, which opens in your browser. '
-              'And whatever you choose to share through the Android share sheet. '
-              'Nothing else.',
+          'Four things, and you start all of them: the API requests you '
+              'send (routed directly or through any local HTTP proxy you enter), '
+              'speed tests or DNS/TLS probes you explicitly tap inside Network & '
+              'Speed, documentation links you open in your browser, and items '
+              'you share through Android.',
         ),
         paragraph(
           'Variables and secrets',
           'A variable is stored as you typed it, braces and all. It is filled '
               'in at the moment of sending, and the filled-in text is discarded '
               'afterwards, so a secret does not end up copied through your '
-              'history. A variable marked secret is masked in the app and left out '
-              'of exports unless you turn that off for one export.',
+              'history. A variable marked secret is masked in the app and left '
+              'out of exports unless you turn that off for one export.',
+        ),
+        paragraph(
+          'Offline Dev tools',
+          'JWT decoding, JSON formatting, timestamps, UUIDs, regex matching and '
+              'hashes run 100% offline on device without touching the network.',
         ),
         paragraph(
           'What is never collected',
@@ -329,8 +347,10 @@ class PrivacyScreen extends StatelessWidget {
         ),
         paragraph(
           'Permissions',
-          'One: internet access, because sending HTTP requests is what this '
-              'app is for. Nothing else is requested.',
+          'Two network permissions are declared: INTERNET to send requests and '
+              'user-triggered speed/DNS checks, and ACCESS_NETWORK_STATE to read '
+              'Wi-Fi or cellular transport status locally. Backups use the '
+              'system file picker.',
         ),
         paragraph(
           'Certificate verification',
@@ -342,9 +362,9 @@ class PrivacyScreen extends StatelessWidget {
         paragraph(
           'Your control',
           'Delete any request, folder, environment or history entry from '
-              'inside the app. Clear all history from Settings. Uninstalling '
-              'removes the local database and every preference with it. There is '
-              'no account to close, because there was never one to open.',
+              'inside the app. Clear all history from Settings or export a '
+              'backup anytime. Uninstalling removes the local database and every '
+              'preference with it.',
         ),
       ],
     );

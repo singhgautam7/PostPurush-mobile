@@ -274,7 +274,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             onPrimary: () => ref.read(workspaceProvider.notifier).openBlank(),
             secondaryLabel: 'Folders',
             secondaryIcon: Icons.folder_open_rounded,
-            onSecondary: () => context.go(Routes.collections),
+            onSecondary: () => context.push(Routes.collections),
           ),
         ),
       );
@@ -1178,7 +1178,9 @@ class _SheetScrim extends StatelessWidget {
           ignoring: t < 0.05,
           child: GestureDetector(
             onTap: onTap,
-            child: ColoredBox(color: Color.lerp(Colors.transparent, scrim, t)!),
+            child: ColoredBox(
+              color: Color.lerp(scrim.withValues(alpha: 0), scrim, t)!,
+            ),
           ),
         );
       },

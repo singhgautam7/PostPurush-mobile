@@ -60,6 +60,8 @@ abstract final class AppType {
   /// Screen title on a tab root or a pushed page, and the request name.
   static TextStyle get headerTitle => _sans(22, 1.25, 600, letterSpacing: -0.2);
 
+  static TextStyle get screenTitle => _sans(16, 1.25, 600);
+
   /// Sheet titles. Regular weight, tighter leading than the header.
   static TextStyle get sheetTitle => _sans(22, 1.1, 400);
 
@@ -74,6 +76,12 @@ abstract final class AppType {
 
   /// Every list row, button label and nav label.
   static TextStyle get titleMedium => _sans(14.5, 1.3, 600);
+
+  static TextStyle get titleSmall => _sans(13.5, 1.3, 600);
+
+  static TextStyle get buttonLarge => _sans(16, 1.25, 600);
+
+  static TextStyle get buttonSmall => _sans(14, 1.25, 600);
 
   /// Notes and secondary body.
   static TextStyle get note => _sans(13.5, 1.65, 400);

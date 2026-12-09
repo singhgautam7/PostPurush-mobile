@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
@@ -38,7 +39,7 @@ class AppCard extends StatelessWidget {
     final Widget body = Padding(padding: padding, child: child);
     // The shape carries the radius. Material asserts if both are given, and
     // the outline is what the card's depth is made of, so the shape wins.
-    return Material(
+    final Widget card = Material(
       color: fill,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -47,7 +48,18 @@ class AppCard extends StatelessWidget {
       ),
       child: onTap == null
           ? body
-          : InkWell(enableFeedback: false, onTap: onTap, child: body),
+          : InkWell(
+              enableFeedback: false,
+              splashFactory: NoSplash.splashFactory,
+              onTap: onTap,
+              child: body,
+            ),
+    );
+    if (onTap == null) return card;
+    return Pressable(
+      kind: PressKind.card,
+      restRadius: radius,
+      child: card,
     );
   }
 }
@@ -244,15 +256,24 @@ class AppRow extends StatelessWidget {
     );
 
     if (onTap == null && onLongPress == null) return content;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: subtitle == null ? title : '$title, $subtitle',
-      child: InkWell(
-        enableFeedback: false,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: content,
+    return Pressable(
+      kind: PressKind.row,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: subtitle == null ? title : '$title, $subtitle',
+        child: InkWell(
+          enableFeedback: false,
+          splashFactory: NoSplash.splashFactory,
+          onTap: onTap,
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  AppHaptics.longPress();
+                  onLongPress!();
+                },
+          child: content,
+        ),
       ),
     );
   }
