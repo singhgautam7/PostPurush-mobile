@@ -192,22 +192,12 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
     final AppColors c = context.colors;
     return AppRow(
       title: label,
       subtitle: subtitle,
       minHeight: 72,
-      leading: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: cs.secondaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 22, color: cs.onSecondaryContainer),
-      ),
+      leading: AppIconTile(icon: icon),
       trailing: Icon(
         Icons.chevron_right_rounded,
         size: 20,

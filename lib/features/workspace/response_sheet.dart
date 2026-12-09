@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/api_response.dart';
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
@@ -55,7 +56,10 @@ class _ResponseSheetState extends State<ResponseSheet> {
   _BodyView _view = _BodyView.pretty;
   bool _wrap = false;
   final TextEditingController _find = TextEditingController();
+  final FocusNode _findFocus = FocusNode();
   bool _finding = false;
+  int _matchCount = 0;
+  int _activeMatch = 0;
 
   @override
   void didUpdateWidget(ResponseSheet old) {
@@ -64,14 +68,41 @@ class _ResponseSheetState extends State<ResponseSheet> {
       _tab = _Tab.body;
       _view = _BodyView.pretty;
       _find.clear();
+      _findFocus.unfocus();
       _finding = false;
+      _matchCount = 0;
+      _activeMatch = 0;
     }
   }
 
   @override
   void dispose() {
     _find.dispose();
+    _findFocus.dispose();
     super.dispose();
+  }
+
+  void _stepMatch(int delta) {
+    if (_matchCount <= 0) return;
+    setState(() {
+      _activeMatch = (_activeMatch + delta + _matchCount) % _matchCount;
+    });
+  }
+
+  void _toggleFind() {
+    setState(() {
+      _finding = !_finding;
+      if (!_finding) {
+        _find.clear();
+        _findFocus.unfocus();
+        _matchCount = 0;
+        _activeMatch = 0;
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _finding) _findFocus.requestFocus();
+        });
+      }
+    });
   }
 
   @override
@@ -79,6 +110,7 @@ class _ResponseSheetState extends State<ResponseSheet> {
     final AppColors c = context.colors;
     final ApiResponse response = widget.response;
     final bool full = widget.stop == DockStop.full;
+    final double bottomSafe = MediaQuery.paddingOf(context).bottom;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -100,7 +132,7 @@ class _ResponseSheetState extends State<ResponseSheet> {
           slivers: <Widget>[
             SliverToBoxAdapter(child: _chrome(response, full: full)),
             ..._content(response),
-            const SliverToBoxAdapter(child: SizedBox(height: Space.screen)),
+            SliverToBoxAdapter(child: SizedBox(height: Space.screen + bottomSafe)),
           ],
         ),
       ),
@@ -109,6 +141,9 @@ class _ResponseSheetState extends State<ResponseSheet> {
 
   Widget _chrome(ApiResponse response, {required bool full}) {
     final AppColors c = context.colors;
+    final bool showSearch = _tab == _Tab.body && _finding;
+    final String query = _find.text.trim();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -129,7 +164,6 @@ class _ResponseSheetState extends State<ResponseSheet> {
           padding: const EdgeInsets.symmetric(horizontal: Space.screen),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
             children: <Widget>[
               _Header(
                 response: response,
@@ -138,6 +172,7 @@ class _ResponseSheetState extends State<ResponseSheet> {
                 onToggleSize: () =>
                     widget.onStopChanged(full ? DockStop.half : DockStop.full),
               ),
+              const SizedBox(height: 14),
               SegmentedToggle<_Tab>(
                 options: const <(_Tab, String)>[
                   (_Tab.body, 'Body'),
@@ -151,14 +186,27 @@ class _ResponseSheetState extends State<ResponseSheet> {
                 selected: _tab,
                 onChanged: (_Tab value) => setState(() => _tab = value),
               ),
-              if (_tab == _Tab.body) _bodyControls(response),
-              if (_finding)
-                SearchField(
-                  controller: _find,
-                  hint: 'Find in body',
-                  autofocus: true,
-                  onChanged: (_) => setState(() {}),
+              if (_tab == _Tab.body) ...<Widget>[
+                const SizedBox(height: 14),
+                _bodyControls(response),
+              ],
+              ExpandCollapse(
+                expanded: showSearch,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: _BodySearchBar(
+                    controller: _find,
+                    focusNode: _findFocus,
+                    query: query,
+                    activeMatch: _activeMatch,
+                    matchCount: _matchCount,
+                    onChanged: (_) => setState(() => _activeMatch = 0),
+                    onSubmitted: (_) => _stepMatch(1),
+                    onPrev: () => _stepMatch(-1),
+                    onNext: () => _stepMatch(1),
+                  ),
                 ),
+              ),
             ],
           ),
         ),
@@ -168,8 +216,8 @@ class _ResponseSheetState extends State<ResponseSheet> {
   }
 
   Widget _bodyControls(ApiResponse response) {
-    final AppColors c = context.colors;
     final bool json = response.isJson;
+    final bool preview = !json && _view == _BodyView.preview;
     return Row(
       spacing: Space.sm,
       children: <Widget>[
@@ -177,39 +225,45 @@ class _ResponseSheetState extends State<ResponseSheet> {
           PillChip(
             label: 'Pretty',
             selected: _view == _BodyView.pretty,
-            onTap: () => setState(() => _view = _BodyView.pretty),
+            onTap: () => setState(() {
+              _view = _BodyView.pretty;
+              _activeMatch = 0;
+            }),
           ),
         PillChip(
           label: 'Raw',
           selected: _view == _BodyView.raw || !json,
-          onTap: () => setState(() => _view = _BodyView.raw),
+          onTap: () => setState(() {
+            _view = _BodyView.raw;
+            _activeMatch = 0;
+          }),
         ),
         if (!json && response.body.isNotEmpty)
           PillChip(
             label: 'Preview',
             selected: _view == _BodyView.preview,
-            onTap: () => setState(() => _view = _BodyView.preview),
+            onTap: () => setState(() {
+              _view = _BodyView.preview;
+              _activeMatch = 0;
+            }),
           ),
         const Spacer(),
-        if (!json || _view == _BodyView.raw)
+        if (!preview)
           AppIconButton(
-            icon: _wrap ? Icons.wrap_text_rounded : Icons.short_text_rounded,
+            icon: Icons.wrap_text_rounded,
             onPressed: () => setState(() => _wrap = !_wrap),
             semanticLabel: _wrap ? 'Stop wrapping lines' : 'Wrap long lines',
             filled: false,
+            active: _wrap,
             size: IconSpec.navTarget,
-            tint: c.icon,
           ),
         AppIconButton(
           icon: Icons.search_rounded,
-          onPressed: () => setState(() {
-            _finding = !_finding;
-            if (!_finding) _find.clear();
-          }),
+          onPressed: _toggleFind,
           semanticLabel: 'Find in body',
           filled: false,
+          active: _finding,
           size: IconSpec.navTarget,
-          tint: _finding ? c.accent : c.icon,
         ),
         AppIconButton(
           icon: Icons.content_copy_rounded,
@@ -220,7 +274,6 @@ class _ResponseSheetState extends State<ResponseSheet> {
           semanticLabel: 'Copy the response body',
           filled: false,
           size: IconSpec.navTarget,
-          tint: c.icon,
         ),
       ],
     );
@@ -246,10 +299,8 @@ class _ResponseSheetState extends State<ResponseSheet> {
         final String source = _view == _BodyView.pretty && response.isJson
             ? response.pretty
             : response.body;
-        final String query = _find.text.trim();
-        if (query.isNotEmpty) {
-          return _matches(source, query);
-        }
+        final String query = _finding ? _find.text.trim() : '';
+        final bool wrapped = _wrap || _view == _BodyView.preview;
         return <Widget>[
           SliverPadding(
             padding: margin,
@@ -263,16 +314,30 @@ class _ResponseSheetState extends State<ResponseSheet> {
                 padding: EdgeInsets.fromLTRB(
                   0,
                   Space.md,
-                  (_wrap || _view == _BodyView.preview) ? Space.lg : 0,
+                  wrapped ? Space.lg : 0,
                   Space.md,
                 ),
                 sliver: SliverCodeView(
                   source: source,
-                  wrap: _wrap || _view == _BodyView.preview,
+                  wrap: wrapped,
                   foldable: _view == _BodyView.pretty && response.isJson,
                   // Raw is the bytes as they arrived: no re-indenting, no
                   // colouring, no folds. Otherwise it looked like Pretty.
                   raw: _view == _BodyView.raw,
+                  searchQuery: query,
+                  activeMatchIndex: _activeMatch,
+                  verticalController: widget.scrollController,
+                  onMatchCountChanged: (int count) {
+                    if (!mounted) return;
+                    setState(() {
+                      _matchCount = count;
+                      if (count == 0) {
+                        _activeMatch = 0;
+                      } else if (_activeMatch >= count) {
+                        _activeMatch = count - 1;
+                      }
+                    });
+                  },
                 ),
               ),
             ),
@@ -358,80 +423,78 @@ class _ResponseSheetState extends State<ResponseSheet> {
     }
   }
 
-  /// Lines of the body that hold the query, with their line numbers, which is
-  /// more use on a phone than a highlight you have to scroll to find.
-  List<Widget> _matches(String source, String query) {
-    final AppColors c = context.colors;
-    final List<String> lines = source.split('\n');
-    final String needle = query.toLowerCase();
-    final List<(int, String)> hits = <(int, String)>[
-      for (int i = 0; i < lines.length; i++)
-        if (lines[i].toLowerCase().contains(needle)) (i + 1, lines[i]),
-    ];
-    if (hits.isEmpty) {
-      return <Widget>[
-        SliverToBoxAdapter(child: _Note(text: 'No line holds "$query".')),
-      ];
-    }
-    return <Widget>[
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-        sliver: SliverList.builder(
-          itemCount: hits.length,
-          itemBuilder: (BuildContext context, int i) {
-            final (int number, String text) = hits[i];
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Space.md,
-                children: <Widget>[
-                  SizedBox(
-                    width: 32,
-                    child: Text(
-                      '$number',
-                      textAlign: TextAlign.right,
-                      style: AppType.monoCode.copyWith(color: c.onSurfaceMuted),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text.rich(
-                      _highlight(text, needle, c),
-                      style: AppType.monoCode.copyWith(color: c.onSurface),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    ];
-  }
+}
 
-  static TextSpan _highlight(String line, String needle, AppColors c) {
-    final List<InlineSpan> spans = <InlineSpan>[];
-    final String lower = line.toLowerCase();
-    int at = 0;
-    while (true) {
-      final int found = lower.indexOf(needle, at);
-      if (found < 0) {
-        spans.add(TextSpan(text: line.substring(at)));
-        break;
-      }
-      if (found > at) spans.add(TextSpan(text: line.substring(at, found)));
-      spans.add(
-        TextSpan(
-          text: line.substring(found, found + needle.length),
-          style: TextStyle(
-            color: c.onPrimaryContainer,
-            backgroundColor: c.primaryContainer,
+class _BodySearchBar extends StatelessWidget {
+  const _BodySearchBar({
+    required this.controller,
+    required this.focusNode,
+    required this.query,
+    required this.activeMatch,
+    required this.matchCount,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onPrev,
+    required this.onNext,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final String query;
+  final int activeMatch;
+  final int matchCount;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    final bool hasQuery = query.isNotEmpty;
+    final bool hasMatches = matchCount > 0;
+    final String countText = hasMatches
+        ? '${activeMatch + 1}/$matchCount'
+        : '0/0';
+
+    return Row(
+      spacing: Space.xs,
+      children: <Widget>[
+        Expanded(
+          child: SearchField(
+            controller: controller,
+            focusNode: focusNode,
+            hint: 'Find in body',
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
           ),
         ),
-      );
-      at = found + needle.length;
-    }
-    return TextSpan(children: spans);
+        if (hasQuery)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+            child: Text(
+              countText,
+              style: AppType.monoLabelStrong.copyWith(
+                color: hasMatches ? c.onSurfaceVariant : c.danger,
+              ),
+            ),
+          ),
+        AppIconButton(
+          icon: Icons.keyboard_arrow_up_rounded,
+          onPressed: hasMatches ? onPrev : null,
+          semanticLabel: 'Previous match',
+          filled: false,
+          size: IconSpec.navTarget,
+        ),
+        AppIconButton(
+          icon: Icons.keyboard_arrow_down_rounded,
+          onPressed: hasMatches ? onNext : null,
+          semanticLabel: 'Next match',
+          filled: false,
+          size: IconSpec.navTarget,
+        ),
+      ],
+    );
   }
 }
 

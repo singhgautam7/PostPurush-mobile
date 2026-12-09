@@ -325,6 +325,38 @@ class InsetRowBorder extends ShapeBorder {
   int get hashCode => Object.hash(inset, radius);
 }
 
+/// Shared 40x40 rounded-12dp icon tile matching Kuber's More and Settings rows.
+class AppIconTile extends StatelessWidget {
+  const AppIconTile({
+    required this.icon,
+    this.muted = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final AppColors c = context.colors;
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: muted ? c.surfaceContainerHigh : cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        icon,
+        size: 22,
+        color: muted ? c.iconMuted : cs.onSecondaryContainer,
+      ),
+    );
+  }
+}
+
 /// A figure on a label: `Requests 1,284`, `Success 94.2%`. Four across on the
 /// analytics overview, so the label wraps rather than the figure shrinking.
 class StatCard extends StatelessWidget {

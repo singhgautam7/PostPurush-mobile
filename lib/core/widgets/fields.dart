@@ -365,7 +365,9 @@ class SwitchRow extends StatelessWidget {
         onChanged(!value);
       },
       child: Container(
-        constraints: BoxConstraints(minHeight: note != null ? 72 : 56),
+        constraints: BoxConstraints(
+          minHeight: note != null || icon != null ? 72 : 56,
+        ),
         padding: const EdgeInsets.fromLTRB(
           Space.lg,
           Space.md,
@@ -373,10 +375,9 @@ class SwitchRow extends StatelessWidget {
           Space.md,
         ),
         child: Row(
-          spacing: 13,
+          spacing: Space.md,
           children: <Widget>[
-            if (icon != null)
-              Icon(icon, size: IconSpec.small, color: c.icon),
+            if (icon != null) AppIconTile(icon: icon!),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

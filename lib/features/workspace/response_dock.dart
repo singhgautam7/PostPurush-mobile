@@ -96,7 +96,6 @@ class ResponseDock extends StatelessWidget {
                   label: 'Send',
                   icon: Icons.send_rounded,
                   height: 48,
-                  filledIcon: true,
                   onPressed: canSend ? onSend : null,
                 ),
             ],

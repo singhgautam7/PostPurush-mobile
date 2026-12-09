@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/nav_shell.dart' show NavShell;
 import '../../core/db/collections_repository.dart';
 import '../../core/http/curl_parser.dart';
 import '../../core/models/api_request.dart';
@@ -33,8 +34,8 @@ import '../workspace/paste_curl_sheet.dart';
 import '../workspace/workspace_controller.dart';
 import 'folder_sheet.dart';
 
-/// Folders destination (Tab 3): Open tabs strip, hierarchical folders/requests,
-/// and Kuber-style dual bottom actions (Add folder + Add request).
+/// Folders destination (Tab 3): Open tabs strip and hierarchical folders and
+/// requests, with creation actions in the overflow menu and empty state.
 class CollectionsScreen extends ConsumerStatefulWidget {
   const CollectionsScreen({super.key});
 
@@ -44,7 +45,6 @@ class CollectionsScreen extends ConsumerStatefulWidget {
 
 class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
   final Set<String> _expanded = <String>{};
-  bool _fabVisible = true;
 
   void _openWorkspace() => context.push(Routes.workspace);
 
@@ -59,17 +59,32 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
     return folders.any((Folder f) => f.id == candidate) ? candidate : null;
   }
 
-  bool _onScrollNotification(ScrollNotification n) {
-    if (n is ScrollUpdateNotification && n.metrics.axis == Axis.vertical) {
-      final double delta = n.scrollDelta ?? 0;
-      if (n.metrics.extentBefore <= 0 || delta < -2) {
-        if (!_fabVisible) setState(() => _fabVisible = true);
-      } else if (delta > 2 && n.metrics.extentBefore > 24) {
-        if (_fabVisible) setState(() => _fabVisible = false);
-      }
-    }
-    return false;
-  }
+  Widget _emptyActions(List<Folder> folderList) => Padding(
+    padding: const EdgeInsets.only(top: Space.xs),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      spacing: Space.sm,
+      runSpacing: Space.xs,
+      children: <Widget>[
+        AppButton(
+          label: 'Add folder',
+          icon: Icons.create_new_folder_outlined,
+          type: AppButtonType.text,
+          compact: true,
+          onPressed: () => showFolderSheet(context, ref),
+        ),
+        AppButton(
+          label: 'Add request',
+          icon: Icons.add_rounded,
+          type: AppButtonType.text,
+          compact: true,
+          onPressed: () => _newRequest(
+            folderId: _inferredSingleExpandedFolder(folderList),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _folderActions(Folder folder, List<ApiRequest> ownRequests) async {
     final String? action = await showAppMenu<String>(
@@ -142,94 +157,90 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
         folderList.isEmpty &&
         requestList.isEmpty &&
         workspace.tabs.isNotEmpty;
+    final bool inShell =
+        context.findAncestorWidgetOfExactType<NavShell>() != null;
     final bool pushedRoute =
-        GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop();
+        !inShell &&
+        (GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop());
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
-    final double fabBottom = pushedRoute
-        ? bottomInset + NavSpec.bottom
-        : bottomInset + NavSpec.bottom + NavSpec.height + Space.md;
+    final double navReserve = pushedRoute
+        ? bottomInset
+        : bottomInset + NavSpec.bottom + NavSpec.height;
 
     return Scaffold(
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
-        child: Stack(
-          children: <Widget>[
-            HeaderPage(
-              header: AppHeader(
-                title: 'Folders',
-                onBack: pushedRoute ? () => context.pop() : null,
-                actions: <Widget>[
-                  Builder(
-                    builder: (BuildContext anchor) => AppIconButton(
-                      icon: Icons.more_horiz_rounded,
-                      onPressed: () => _overflow(anchor),
-                      semanticLabel: 'More options',
-                    ),
-                  ),
-                ],
-              ),
-              body: emptyAll
-                  ? CustomScrollView(
-                      slivers: <Widget>[
-                        HeaderPage.sliverGap(),
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: EmptyState(
-                            icon: Icons.folder_open_rounded,
-                            title: 'No folders or requests yet',
-                            message:
-                                'Create a folder or add a request below, or '
-                                'explore public APIs.',
-                            primaryLabel: 'Explore APIs',
-                            primaryIcon: Icons.explore_outlined,
-                            onPrimary: () => context.go(Routes.explore),
-                          ),
-                        ),
-                      ],
-                    )
-                  : _Body(
-                      folders: folderList,
-                      requests: requestList,
-                      workspace: workspace,
-                      expanded: _expanded,
-                      loading: loading,
-                      emptyLibraryOnly: emptyLibraryOnly,
-                      bottomClearance: fabBottom + 88,
-                      onToggleFolder: (String id) => setState(
-                        () => _expanded.contains(id)
-                            ? _expanded.remove(id)
-                            : _expanded.add(id),
-                      ),
-                      onNewRequestInFolder: (String folderId) =>
-                          _newRequest(folderId: folderId),
-                      onFolderLongPress: _folderActions,
-                      onOpenRequest: (ApiRequest r) {
-                        ref.read(workspaceProvider.notifier).open(r);
-                        _openWorkspace();
-                      },
-                      onFocusTab: (String id) {
-                        ref.read(workspaceProvider.notifier).focusId(id);
-                        _openWorkspace();
-                      },
-                      onCloseTab: (String id) =>
-                          ref.read(workspaceProvider.notifier).close(id),
-                      onShowOpen: () => showOpenRequestsSheet(context, ref),
-                    ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: fabBottom,
-              child: _DualBottomActions(
-                visible: _fabVisible,
-                onAddFolder: () => showFolderSheet(context, ref),
-                onAddRequest: () => _newRequest(
-                  folderId: _inferredSingleExpandedFolder(folderList),
-                ),
+      body: HeaderPage(
+        header: AppHeader(
+          title: 'Folders',
+          onBack: pushedRoute ? () => context.pop() : null,
+          actions: <Widget>[
+            Builder(
+              builder: (BuildContext anchor) => AppIconButton(
+                icon: Icons.more_horiz_rounded,
+                onPressed: () => _overflow(anchor),
+                semanticLabel: 'More options',
               ),
             ),
           ],
         ),
+        body: emptyAll
+            ? CustomScrollView(
+                slivers: <Widget>[
+                  HeaderPage.sliverGap(),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Builder(
+                      builder: (BuildContext ctx) {
+                        // Compensate top header gap on bottom so the empty
+                        // block sits centered between top of screen and top
+                        // of the bottom navigation bar.
+                        final double headerH = HeaderPage.insetOf(ctx);
+                        return Container(
+                          alignment: Alignment.center,
+                          padding: EdgeInsets.only(bottom: navReserve + headerH),
+                          child: EmptyState(
+                            icon: Icons.folder_open_rounded,
+                            title: 'No folders or requests yet',
+                            message:
+                                'Create a folder or add a request to start '
+                                'organizing your APIs.',
+                            centered: true,
+                            footer: _emptyActions(folderList),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              )
+            : _Body(
+                folders: folderList,
+                requests: requestList,
+                workspace: workspace,
+                expanded: _expanded,
+                loading: loading,
+                emptyLibraryOnly: emptyLibraryOnly,
+                navReserve: navReserve,
+                emptyFooter: _emptyActions(folderList),
+                onToggleFolder: (String id) => setState(
+                  () => _expanded.contains(id)
+                      ? _expanded.remove(id)
+                      : _expanded.add(id),
+                ),
+                onNewRequestInFolder: (String folderId) =>
+                    _newRequest(folderId: folderId),
+                onFolderLongPress: _folderActions,
+                onOpenRequest: (ApiRequest r) {
+                  ref.read(workspaceProvider.notifier).open(r);
+                  _openWorkspace();
+                },
+                onFocusTab: (String id) {
+                  ref.read(workspaceProvider.notifier).focusId(id);
+                  _openWorkspace();
+                },
+                onCloseTab: (String id) =>
+                    ref.read(workspaceProvider.notifier).close(id),
+                onShowOpen: () => showOpenRequestsSheet(context, ref),
+              ),
       ),
     );
   }
@@ -276,141 +287,6 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
   }
 }
 
-class _DualBottomActions extends StatelessWidget {
-  const _DualBottomActions({
-    required this.visible,
-    required this.onAddFolder,
-    required this.onAddRequest,
-  });
-
-  final bool visible;
-  final VoidCallback onAddFolder;
-  final VoidCallback onAddRequest;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final MotionLevel level = Motion.levelOf(context);
-    final bool off = level == MotionLevel.off;
-
-    final Widget buttons = Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.screen),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: Space.md,
-          children: <Widget>[
-            Tooltip(
-              message: 'Add folder',
-              child: Pressable(
-                kind: PressKind.fab,
-                haptic: false,
-                restRadius: 28,
-                pressedRadius: 16,
-                child: Material(
-                  color: cs.secondaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: Radii.fullR,
-                    side: BorderSide(color: c.outline),
-                  ),
-                  elevation: 0,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    enableFeedback: false,
-                    onTap: () {
-                      AppHaptics.tick();
-                      onAddFolder();
-                    },
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: Icon(
-                        Icons.create_new_folder_outlined,
-                        color: cs.onSecondaryContainer,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Pressable(
-              kind: PressKind.fab,
-              haptic: false,
-              restRadius: 28,
-              pressedRadius: 16,
-              child: Material(
-                color: cs.primaryContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: Radii.fullR,
-                  side: BorderSide(color: c.outline),
-                ),
-                elevation: 0,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  enableFeedback: false,
-                  onTap: () {
-                    AppHaptics.tick();
-                    onAddRequest();
-                  },
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: Space.sm,
-                        children: <Widget>[
-                          Icon(
-                            Icons.add_rounded,
-                            color: cs.onPrimaryContainer,
-                            size: 24,
-                          ),
-                          Text(
-                            'Add request',
-                            style: AppType.buttonLarge.copyWith(
-                              color: cs.onPrimaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (off) {
-      return IgnorePointer(
-        ignoring: !visible,
-        child: Opacity(opacity: visible ? 1 : 0, child: buttons),
-      );
-    }
-
-    final Curve slideCurve = level == MotionLevel.expressive
-        ? Motion.standardCurve
-        : Motion.subtleCurve;
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedSlide(
-        offset: visible ? Offset.zero : const Offset(0, 1.5),
-        duration: Motion.containerTransform,
-        curve: slideCurve,
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: Motion.fxFast,
-          child: buttons,
-        ),
-      ),
-    );
-  }
-}
-
 class _Body extends StatelessWidget {
   const _Body({
     required this.folders,
@@ -419,7 +295,8 @@ class _Body extends StatelessWidget {
     required this.expanded,
     required this.loading,
     required this.emptyLibraryOnly,
-    required this.bottomClearance,
+    required this.navReserve,
+    required this.emptyFooter,
     required this.onToggleFolder,
     required this.onNewRequestInFolder,
     required this.onFolderLongPress,
@@ -435,7 +312,8 @@ class _Body extends StatelessWidget {
   final Set<String> expanded;
   final bool loading;
   final bool emptyLibraryOnly;
-  final double bottomClearance;
+  final double navReserve;
+  final Widget emptyFooter;
   final ValueChanged<String> onToggleFolder;
   final ValueChanged<String> onNewRequestInFolder;
   final Future<void> Function(Folder, List<ApiRequest>) onFolderLongPress;
@@ -499,15 +377,20 @@ class _Body extends StatelessWidget {
           ),
         ),
         if (emptyLibraryOnly)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
-            child: EmptyState(
-              icon: Icons.folder_open_rounded,
-              title: 'No folders or requests saved yet',
-              message:
-                  'Use Add folder or Add request below to save and organize '
-                  'your APIs.',
-              topPadding: 32,
+            child: Container(
+              alignment: Alignment.center,
+              padding: EdgeInsets.only(bottom: navReserve),
+              child: EmptyState(
+                icon: Icons.folder_open_rounded,
+                title: 'No folders or requests saved yet',
+                message:
+                    'Create a folder or add a request to save and organize '
+                    'your APIs.',
+                centered: true,
+                footer: emptyFooter,
+              ),
             ),
           )
         else ...<Widget>[
@@ -561,10 +444,10 @@ class _Body extends StatelessWidget {
               ),
             ),
           ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: navReserve + Space.xl),
+          ),
         ],
-        SliverToBoxAdapter(
-          child: SizedBox(height: bottomClearance),
-        ),
       ],
     );
   }

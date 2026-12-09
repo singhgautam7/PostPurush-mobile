@@ -158,32 +158,28 @@ class _DataScreenState extends ConsumerState<DataScreen> {
       title: 'Backup & Import',
       subtitle: 'Your local collections stay on-device',
       children: <Widget>[
-        AppCard(
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: StatCard(
-                  label: 'Folders',
-                  value: '$foldersCount',
-                  tint: c.primary,
-                ),
+        Row(
+          spacing: Space.md,
+          children: <Widget>[
+            Expanded(
+              child: StatCard(
+                label: 'Folders',
+                value: '$foldersCount',
               ),
-              Expanded(
-                child: StatCard(
-                  label: 'Requests',
-                  value: '$reqsCount',
-                  tint: c.hue(AppColors.catHues[1]),
-                ),
+            ),
+            Expanded(
+              child: StatCard(
+                label: 'Requests',
+                value: '$reqsCount',
               ),
-              Expanded(
-                child: StatCard(
-                  label: 'Envs',
-                  value: '$envCount',
-                  tint: c.success,
-                ),
+            ),
+            Expanded(
+              child: StatCard(
+                label: 'Envs',
+                value: '$envCount',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: Space.section),
         const SectionHeader(label: 'Export JSON backup'),
@@ -210,12 +206,10 @@ class _DataScreenState extends ConsumerState<DataScreen> {
         const SizedBox(height: Space.section),
         const SectionHeader(label: 'Import'),
         const SizedBox(height: Space.sm),
-        AppCard(
-          child: Text(
-            'Supports PostPurush JSON backups, Postman v2.1 collection files, '
-            'and batch .txt / .sh cURL files.',
-            style: AppType.bodyMedium.copyWith(color: c.onSurfaceVariant),
-          ),
+        Text(
+          'Supports PostPurush JSON backups, Postman v2.1 collection files, '
+          'and batch .txt / .sh cURL files.',
+          style: AppType.bodyMedium.copyWith(color: c.onSurfaceVariant),
         ),
         const SizedBox(height: Space.md),
         AppButton(
@@ -234,12 +228,14 @@ class _DataScreenState extends ConsumerState<DataScreen> {
             AppRow(
               title: 'Clear request history',
               subtitle: 'Keep collections and environments untouched',
-              trailing: AppButton(
-                label: 'Clear',
-                compact: true,
-                type: AppButtonType.danger,
-                onPressed: _clearHistory,
+              minHeight: 72,
+              leading: const AppIconTile(icon: Icons.delete_outline_rounded),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: c.onSurfaceVariant,
               ),
+              onTap: _clearHistory,
             ),
           ],
         ),

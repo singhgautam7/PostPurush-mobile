@@ -12,6 +12,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_header.dart';
 import '../../core/widgets/app_icon_button.dart';
 import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/cards.dart';
 import '../../core/widgets/section_header.dart';
 import 'home_widgets_config.dart';
 
@@ -306,7 +307,8 @@ class _WidgetRowTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             enableFeedback: false,
-            splashFactory: NoSplash.splashFactory,
+            borderRadius: Radii.cardR,
+            overlayColor: rowPressedLayer(c),
             onTap: () => onToggle(!row.pref.enabled),
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -331,23 +333,9 @@ class _WidgetRowTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: row.pref.enabled
-                          ? c.primaryContainer
-                          : c.surfaceContainerHigh,
-                      borderRadius: Radii.squircleR,
-                    ),
-                    child: Icon(
-                      meta.icon,
-                      size: 20,
-                      color: row.pref.enabled
-                          ? c.onPrimaryContainer
-                          : c.iconMuted,
-                    ),
+                  AppIconTile(
+                    icon: meta.icon,
+                    muted: !row.pref.enabled,
                   ),
                   Expanded(
                     child: Column(

@@ -41,14 +41,12 @@ class SettingsScreen extends ConsumerWidget {
           children: <Widget>[
             _GroupRow(
               icon: Icons.palette_outlined,
-              tintIndex: 0,
               title: 'Look',
               subtitle: 'Theme, text size, header and haptics',
               onTap: () => context.push(Routes.settingsLook),
             ),
             _GroupRow(
               icon: Icons.tune_rounded,
-              tintIndex: 1,
               title: 'Requests & Time',
               subtitle: 'Timeouts, redirects, SSL and timestamps',
               onTap: () => context.push(Routes.settingsRequests),
@@ -62,43 +60,21 @@ class SettingsScreen extends ConsumerWidget {
           children: <Widget>[
             _GroupRow(
               icon: Icons.sync_alt_rounded,
-              tintIndex: 3,
               title: 'Backup & Import',
               subtitle: 'JSON, Postman v2.1 and cURL',
               onTap: () => context.push(Routes.data),
             ),
-            AppRow(
+            _GroupRow(
+              icon: Icons.schedule_rounded,
               title: 'Keep history',
               subtitle: 'Prune old entries on launch',
               count: '${s.historyDays} days',
-              leading: const _SettingTileIcon(
-                icon: Icons.schedule_rounded,
-                tintIndex: 4,
-              ),
-              trailing: Icon(
-                Icons.chevron_right_rounded,
-                size: IconSpec.small,
-                color: c.onSurfaceMuted,
-              ),
               onTap: () => _pickRetention(context, ref, s),
             ),
-            AppRow(
+            _GroupRow(
+              icon: Icons.delete_outline_rounded,
               title: 'Clear history',
               subtitle: 'Saved folders and environments stay',
-              leading: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.dangerContainer,
-                  borderRadius: Radii.squircleR,
-                ),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: IconSpec.small,
-                  color: c.danger,
-                ),
-              ),
               onTap: () async {
                 final bool ok = await confirmDialog(
                   context,
@@ -120,28 +96,24 @@ class SettingsScreen extends ConsumerWidget {
           children: <Widget>[
             _GroupRow(
               icon: Icons.shield_outlined,
-              tintIndex: 5,
               title: 'Privacy policy',
               subtitle: 'On device only',
               onTap: () => context.push(Routes.privacy),
             ),
             _GroupRow(
               icon: Icons.security_rounded,
-              tintIndex: 6,
               title: 'Permissions',
               subtitle: 'Internet & network state',
               onTap: () => context.push(Routes.permissions),
             ),
             _GroupRow(
               icon: Icons.waving_hand_outlined,
-              tintIndex: 0,
               title: 'Welcome guide',
               subtitle: 'Replay onboarding walkthrough',
               onTap: () => context.push(Routes.welcome),
             ),
             _GroupRow(
               icon: Icons.info_outline_rounded,
-              tintIndex: 1,
               title: 'About',
               subtitle: 'Local-first API client',
               onTap: () => context.push(Routes.about),
@@ -231,7 +203,6 @@ class LookSettingsScreen extends ConsumerWidget {
           children: <Widget>[
             _GroupRow(
               icon: Icons.palette_outlined,
-              tintIndex: 0,
               title: 'Theme',
               subtitle: 'Palette, dark mode, pure black',
               count: s.dynamicColor ? 'Wallpaper' : s.family.name,
@@ -239,7 +210,6 @@ class LookSettingsScreen extends ConsumerWidget {
             ),
             _GroupRow(
               icon: Icons.format_size_rounded,
-              tintIndex: 2,
               title: 'Text size',
               subtitle: 'Scale text across the app',
               count: '${textSizeLabel(s.textSizeLevel)} ($pct%)',
@@ -247,7 +217,6 @@ class LookSettingsScreen extends ConsumerWidget {
             ),
             _GroupRow(
               icon: Icons.view_day_outlined,
-              tintIndex: 4,
               title: 'Floating header',
               subtitle: 'Header pill scroll behaviour',
               count: floatingHeaderName(headerMode),
@@ -255,7 +224,6 @@ class LookSettingsScreen extends ConsumerWidget {
             ),
             _GroupRow(
               icon: Icons.dashboard_customize_outlined,
-              tintIndex: 5,
               title: 'Home widgets',
               subtitle: 'Choose and reorder Home sections',
               onTap: () => context.push(Routes.editHomeWidgets),
@@ -294,7 +262,6 @@ class RequestsSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AppColors c = context.colors;
     final AppSettings s = ref.watch(settingsProvider);
     final SettingsController controller = ref.read(settingsProvider.notifier);
 
@@ -305,53 +272,29 @@ class RequestsSettingsScreen extends ConsumerWidget {
         const SizedBox(height: Space.row),
         RowGroup(
           children: <Widget>[
-            AppRow(
+            _GroupRow(
+              icon: Icons.timer_outlined,
               title: 'Timeout',
               subtitle: 'Wait before aborting request',
               count: '${s.timeoutSeconds} s',
-              leading: const _SettingTileIcon(
-                icon: Icons.timer_outlined,
-                tintIndex: 1,
-              ),
-              trailing: Icon(
-                Icons.chevron_right_rounded,
-                size: IconSpec.small,
-                color: c.onSurfaceMuted,
-              ),
               onTap: () => _pickTimeout(context, ref, s),
             ),
-            AppRow(
+            _GroupRow(
+              icon: Icons.list_alt_rounded,
               title: 'Default headers',
               subtitle: 'Added unless request overrides',
               count: s.defaultHeaders.isEmpty
                   ? 'none'
                   : '${s.defaultHeaders.length}',
-              leading: const _SettingTileIcon(
-                icon: Icons.list_alt_rounded,
-                tintIndex: 3,
-              ),
-              trailing: Icon(
-                Icons.chevron_right_rounded,
-                size: IconSpec.small,
-                color: c.onSurfaceMuted,
-              ),
               onTap: () => context.push(Routes.defaultHeaders),
             ),
-            AppRow(
+            _GroupRow(
+              icon: Icons.lan_outlined,
               title: 'HTTP proxy & Network',
               subtitle: 'Custom HTTP proxy, DNS and speed test',
               count: s.proxyEnabled && s.proxyHost.isNotEmpty
                   ? 'Proxy'
                   : 'Direct',
-              leading: const _SettingTileIcon(
-                icon: Icons.lan_outlined,
-                tintIndex: 6,
-              ),
-              trailing: Icon(
-                Icons.chevron_right_rounded,
-                size: IconSpec.small,
-                color: c.onSurfaceMuted,
-              ),
               onTap: () => context.push(Routes.networkSpeed),
             ),
             SwitchRow(
@@ -448,7 +391,6 @@ class RequestsSettingsScreen extends ConsumerWidget {
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.icon,
-    required this.tintIndex,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -456,7 +398,6 @@ class _GroupRow extends StatelessWidget {
   });
 
   final IconData icon;
-  final int tintIndex;
   final String title;
   final String subtitle;
   final String? count;
@@ -469,35 +410,14 @@ class _GroupRow extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       count: count,
-      leading: _SettingTileIcon(icon: icon, tintIndex: tintIndex),
+      minHeight: 72,
+      leading: AppIconTile(icon: icon),
       trailing: Icon(
         Icons.chevron_right_rounded,
-        size: IconSpec.small,
-        color: c.onSurfaceMuted,
+        size: 20,
+        color: c.onSurfaceVariant,
       ),
       onTap: onTap,
-    );
-  }
-}
-
-class _SettingTileIcon extends StatelessWidget {
-  const _SettingTileIcon({required this.icon, required this.tintIndex});
-
-  final IconData icon;
-  final int tintIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: c.catContainer(tintIndex),
-        borderRadius: Radii.squircleR,
-      ),
-      child: Icon(icon, size: IconSpec.small, color: c.cat(tintIndex)),
     );
   }
 }

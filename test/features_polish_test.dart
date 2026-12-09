@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postpurush/app/nav_bar.dart';
 import 'package:postpurush/app/nav_shell.dart';
 import 'package:postpurush/core/models/api_request.dart';
+import 'package:postpurush/core/models/api_response.dart';
 import 'package:postpurush/core/models/environment.dart';
 import 'package:postpurush/core/models/explore_api.dart';
 import 'package:postpurush/core/models/folder.dart';
@@ -20,11 +21,13 @@ import 'package:postpurush/core/theme/palette.dart';
 import 'package:postpurush/core/util/platform_surfaces.dart';
 import 'package:postpurush/core/widgets/app_button.dart';
 import 'package:postpurush/core/widgets/app_header.dart';
+import 'package:postpurush/core/widgets/cards.dart';
 import 'package:postpurush/core/widgets/code_view.dart';
 import 'package:postpurush/core/widgets/dashed_border.dart';
 import 'package:postpurush/core/widgets/fields.dart';
 import 'package:postpurush/core/widgets/key_value_editor.dart';
 import 'package:postpurush/core/widgets/method_filter_sheet.dart';
+import 'package:postpurush/features/about/about_screen.dart';
 import 'package:postpurush/features/api_docs/doc_view_screen.dart';
 import 'package:postpurush/features/collections/collections_screen.dart';
 import 'package:postpurush/features/dev_tools/crypto_hash.dart';
@@ -40,10 +43,13 @@ import 'package:postpurush/features/home/home_widgets_config.dart';
 import 'package:postpurush/features/more/more_screen.dart';
 import 'package:postpurush/features/network/network_speed_screen.dart';
 import 'package:postpurush/features/settings/backup_service.dart';
+import 'package:postpurush/features/settings/data_screen.dart';
 import 'package:postpurush/features/settings/settings_controller.dart';
+import 'package:postpurush/features/settings/settings_screen.dart';
 import 'package:postpurush/features/settings/widgets/floating_header_sheet.dart';
 import 'package:postpurush/features/settings/widgets/text_size_sheet.dart';
 import 'package:postpurush/features/workspace/response_dock.dart';
+import 'package:postpurush/features/workspace/response_sheet.dart';
 import 'package:postpurush/features/workspace/workspace_controller.dart';
 import 'package:postpurush/features/workspace/workspace_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -776,7 +782,7 @@ void main() {
       expect(DevToolsLogic.generateUlid().length, 26);
     });
 
-    testWidgets('CollectionsScreen shows empty saved message below Open strip and dual bottom actions', (
+    testWidgets('CollectionsScreen shows centered empty state with Add folder and Add request text buttons', (
       WidgetTester tester,
     ) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -805,7 +811,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('No folders or requests saved yet'), findsOneWidget);
-      expect(find.text('Add request'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Add folder'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Add request'), findsOneWidget);
+      final AppButton addFolderBtn = tester.widget(
+        find.widgetWithText(AppButton, 'Add folder'),
+      );
+      final AppButton addRequestBtn = tester.widget(
+        find.widgetWithText(AppButton, 'Add request'),
+      );
+      expect(addFolderBtn.type, AppButtonType.text);
+      expect(addRequestBtn.type, AppButtonType.text);
       expect(find.byIcon(Icons.create_new_folder_outlined), findsOneWidget);
       expect(find.byIcon(Icons.content_paste_rounded), findsNothing);
       expect(tester.takeException(), isNull);
@@ -914,10 +929,137 @@ void main() {
 
       final Rect dockRect = tester.getRect(find.byType(ResponseDock));
       final Rect sendRect = tester.getRect(find.widgetWithText(AppButton, 'Send'));
+      final AppButton sendBtn = tester.widget(find.widgetWithText(AppButton, 'Send'));
+      expect(sendBtn.filledIcon, isFalse);
       expect(sendRect.height, lessThanOrEqualTo(49));
       expect(sendRect.top - dockRect.top, greaterThanOrEqualTo(6));
       expect(dockRect.bottom - sendRect.bottom, greaterThanOrEqualTo(6));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ResponseSheet shows wrap left of search and highlights search without filtering lines', (
+      WidgetTester tester,
+    ) async {
+      final ScrollController sc = ScrollController();
+      addTearDown(sc.dispose);
+      final ApiResponse res = ApiResponse.arrived(
+        statusCode: 200,
+        reasonPhrase: 'OK',
+        headers: const <String, String>{'content-type': 'application/json'},
+        body: jsonEncode(<String, Object?>{
+          'alpha': 'first alpha match',
+          'beta': 'untouched middle line',
+          'gamma': 'second alpha match',
+        }),
+        durationMs: 42,
+        sizeBytes: 98,
+      );
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(360, 760)),
+          child: MaterialApp(
+            theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+            home: Scaffold(
+              body: ResponseSheet(
+                response: res,
+                scrollController: sc,
+                stop: DockStop.full,
+                onStopChanged: (_) {},
+                onResend: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Wrap button is visible on Pretty JSON and sits to the left of Search.
+      final Finder wrapBtn = find.byIcon(Icons.wrap_text_rounded);
+      final Finder searchBtn = find.byIcon(Icons.search_rounded);
+      expect(wrapBtn, findsOneWidget);
+      expect(searchBtn, findsOneWidget);
+      expect(
+        tester.getCenter(wrapBtn).dx,
+        lessThan(tester.getCenter(searchBtn).dx),
+      );
+
+      // Tapping wrap switches SliverCodeView into wrapped mode cleanly.
+      await tester.tap(wrapBtn);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SliverCodeView>(find.byType(SliverCodeView)).wrap, isTrue);
+
+      // Open animated search and type 'alpha'.
+      await tester.tap(searchBtn);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'alpha');
+      await tester.pumpAndSettle();
+
+      // Match counter shows 1/4 ("alpha": "first alpha match", "second alpha match"),
+      // non-matching lines ('beta') remain rendered in SliverCodeView.
+      expect(find.text('1/3'), findsOneWidget);
+      final List<RichText> lines = tester.widgetList<RichText>(
+        find.descendant(
+          of: find.byType(SliverCodeView),
+          matching: find.byType(RichText),
+        ),
+      ).toList();
+      final String combined = lines.map((RichText r) => r.text.toPlainText()).join('\n');
+      expect(combined, contains('beta'));
+
+      await tester.tap(find.byTooltip('Next match'));
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Previous match'));
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SettingsScreen and sub-pages use uniform Kuber AppIconTile rows cleanly', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+      for (final Widget page in const <Widget>[
+        SettingsScreen(),
+        LookSettingsScreen(),
+        RequestsSettingsScreen(),
+        DataScreen(),
+        AboutScreen(),
+      ]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              prefsProvider.overrideWithValue(prefs),
+              foldersProvider.overrideWith(
+                (Ref _) => Stream<List<Folder>>.value(const <Folder>[]),
+              ),
+              requestsProvider.overrideWith(
+                (Ref _) => Stream<List<ApiRequest>>.value(const <ApiRequest>[]),
+              ),
+              environmentsProvider.overrideWith(
+                (Ref _) => Stream<List<Environment>>.value(const <Environment>[]),
+              ),
+            ],
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 760),
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: MaterialApp(
+                theme: AppTheme.of(ThemeFamily.postpurush, Tone.dark),
+                home: page,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppIconTile), findsWidgets);
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

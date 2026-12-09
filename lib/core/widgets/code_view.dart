@@ -416,6 +416,19 @@ class _CodeViewState extends State<CodeView> {
   );
 }
 
+/// One search match inside [SliverCodeView].
+class CodeSearchMatch {
+  const CodeSearchMatch({
+    required this.lineIndex,
+    required this.start,
+    required this.end,
+  });
+
+  final int lineIndex;
+  final int start;
+  final int end;
+}
+
 /// The same lines as a sliver, so a code body can share one scroll view with
 /// whatever sits above it. That is what lets the response sheet be a real
 /// draggable sheet: the drag and the body scroll have to be one gesture.
@@ -427,6 +440,10 @@ class SliverCodeView extends StatefulWidget {
     this.foldable = true,
     this.raw = false,
     this.maxLines,
+    this.searchQuery = '',
+    this.activeMatchIndex = 0,
+    this.verticalController,
+    this.onMatchCountChanged,
     super.key,
   });
 
@@ -439,6 +456,20 @@ class SliverCodeView extends StatefulWidget {
   final bool raw;
   final int? maxLines;
 
+  /// Optional search query highlighted across all visible lines without
+  /// filtering lines out.
+  final String searchQuery;
+
+  /// Zero-based index of the active highlighted match across all matches.
+  final int activeMatchIndex;
+
+  /// Scroll controller of the enclosing [CustomScrollView] so stepping
+  /// through matches scrolls off-screen lines into view.
+  final ScrollController? verticalController;
+
+  /// Notified whenever the total match count in visible lines changes.
+  final ValueChanged<int>? onMatchCountChanged;
+
   @override
   State<SliverCodeView> createState() => _SliverCodeViewState();
 }
@@ -450,6 +481,8 @@ class _SliverCodeViewState extends State<SliverCodeView>
   /// How far the block is scrolled sideways, shared by every line.
   double _offsetX = 0;
   double _overflowX = 0;
+  double _lastAvailable = 0;
+  double _lastPrecedingExtent = 0;
   late final AnimationController _bounceX = AnimationController.unbounded(
     vsync: this,
   )..addListener(() {
@@ -468,8 +501,18 @@ class _SliverCodeViewState extends State<SliverCodeView>
   int _folds = 0;
 
   /// The width of the longest line, measured with the outline rather than on
-  /// every layout pass.
+  /// every layout pass, and refined from actual laid-out line widgets.
   double _widest = 0;
+  double _pendingObservedWidth = 0;
+  bool _widthUpdateScheduled = false;
+
+  String _cachedMatchQuery = '';
+  int _cachedMatchLineHash = 0;
+  List<CodeSearchMatch> _matches = const <CodeSearchMatch>[];
+  int _lastReportedMatches = -1;
+  bool _matchCountReportScheduled = false;
+  bool _scrollPending = false;
+  final GlobalKey _activeLineKey = GlobalKey();
 
   @override
   void dispose() {
@@ -505,28 +548,218 @@ class _SliverCodeViewState extends State<SliverCodeView>
     _bounceX.springTo(target, Motion.springDefault).catchError((_) {});
   }
 
+  void _onObservedLineWidth(double width) {
+    if (width <= _widest + 0.5) return;
+    if (width > _pendingObservedWidth) _pendingObservedWidth = width;
+    if (_widthUpdateScheduled) return;
+    _widthUpdateScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _widthUpdateScheduled = false;
+      if (!mounted) return;
+      if (_pendingObservedWidth > _widest + 0.5) {
+        setState(() => _widest = _pendingObservedWidth);
+      }
+      _pendingObservedWidth = 0;
+    });
+  }
+
   @override
   void didUpdateWidget(SliverCodeView old) {
     super.didUpdateWidget(old);
     // A new body is a new document; keeping the old fold state would collapse
     // nodes that have nothing to do with it.
-    if (old.source != widget.source) {
+    if (old.source != widget.source || old.raw != widget.raw) {
       _folded.clear();
       _bounceX.stop();
       _offsetX = 0;
+      _pendingObservedWidth = 0;
     }
+    if (old.searchQuery != widget.searchQuery ||
+        old.activeMatchIndex != widget.activeMatchIndex ||
+        old.source != widget.source ||
+        old.raw != widget.raw ||
+        old.wrap != widget.wrap) {
+      if (widget.searchQuery.trim().isNotEmpty) {
+        _scheduleScrollToActiveMatch();
+      }
+    }
+  }
+
+  void _scheduleReportMatchCount(int count) {
+    if (_lastReportedMatches == count) return;
+    _lastReportedMatches = count;
+    if (widget.onMatchCountChanged == null || _matchCountReportScheduled) {
+      return;
+    }
+    _matchCountReportScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _matchCountReportScheduled = false;
+      if (mounted) widget.onMatchCountChanged?.call(_lastReportedMatches);
+    });
+  }
+
+  void _scheduleScrollToActiveMatch() {
+    if (_scrollPending) return;
+    _scrollPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollPending = false;
+      if (mounted) _scrollToActiveMatch();
+    });
+  }
+
+  Future<void> _scrollToActiveMatch() async {
+    if (!mounted || _matches.isEmpty) return;
+    final int idx = widget.activeMatchIndex.clamp(0, _matches.length - 1);
+    final CodeSearchMatch match = _matches[idx];
+    final List<CodeLine>? lines = _visibleLines();
+    if (lines == null || match.lineIndex >= lines.length) return;
+
+    // Scroll horizontally first so unwrapped lines frame the matched token.
+    if (!widget.wrap && _lastAvailable > 0 && _overflowX > 0) {
+      final CodeLine line = lines[match.lineIndex];
+      final DefaultTextStyle dts = DefaultTextStyle.of(context);
+      final TextScaler scaler = MediaQuery.textScalerOf(context);
+      final TextDirection dir = Directionality.of(context);
+      final double startPx = _measureSubspanWidth(
+        line.spans,
+        match.start,
+        defaultStyle: dts.style,
+        dir: dir,
+        scaler: scaler,
+      );
+      final double endPx = _measureSubspanWidth(
+        line.spans,
+        match.end,
+        defaultStyle: dts.style,
+        dir: dir,
+        scaler: scaler,
+      );
+      if (startPx < _offsetX + Space.md ||
+          endPx > _offsetX + _lastAvailable - Space.lg) {
+        final double targetX =
+            (startPx - _lastAvailable * 0.25).clamp(0.0, _overflowX);
+        if (Motion.levelOf(context) == MotionLevel.off) {
+          setState(() => _offsetX = targetX);
+        } else {
+          _bounceX.stop();
+          _bounceX.value = _offsetX;
+          await _bounceX
+              .animateTo(
+                targetX,
+                duration: Motion.of(context, Motion.fast),
+                curve: Motion.curveOf(context, Motion.decelerate),
+              )
+              .catchError((_) {});
+        }
+      }
+    }
+
+    if (!mounted) return;
+    final BuildContext? activeCtx = _activeLineKey.currentContext;
+    if (activeCtx != null && activeCtx.mounted) {
+      await Scrollable.ensureVisible(
+        activeCtx,
+        duration: Motion.of(context, Motion.fxDefault),
+        curve: Motion.curveOf(context, Motion.decelerate),
+        alignment: 0.35,
+      );
+      return;
+    }
+    final ScrollController? vc = widget.verticalController;
+    if (vc == null || !vc.hasClients) return;
+    final double lineStep = _lineHeight > 0 ? _lineHeight : 22.0;
+    final double avgWrapFactor = widget.wrap ? 1.6 : 1.0;
+    final double viewport = vc.position.viewportDimension;
+    final double targetY =
+        (_lastPrecedingExtent +
+                match.lineIndex * lineStep * avgWrapFactor -
+                viewport * 0.35)
+            .clamp(
+              vc.position.minScrollExtent,
+              vc.position.maxScrollExtent,
+            );
+    await vc.animateTo(
+      targetY,
+      duration: Motion.of(context, Motion.fxDefault),
+      curve: Motion.curveOf(context, Motion.decelerate),
+    );
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final BuildContext? postCtx = _activeLineKey.currentContext;
+      if (postCtx != null && postCtx.mounted) {
+        Scrollable.ensureVisible(
+          postCtx,
+          duration: Motion.of(context, Motion.fast),
+          curve: Motion.curveOf(context, Motion.decelerate),
+          alignment: 0.35,
+        );
+      }
+    });
+  }
+
+  List<CodeLine>? _visibleLines() {
+    final JsonOutline? outline = _outline;
+    if (outline == null) return null;
+    return widget.maxLines == null
+        ? outline.lines
+        : outline.lines.take(widget.maxLines!).toList(growable: false);
+  }
+
+  void _ensureMatches(List<CodeLine> lines) {
+    final String needle = widget.searchQuery.trim().toLowerCase();
+    final int linesHash = Object.hash(
+      lines.length,
+      _key,
+      widget.maxLines,
+    );
+    if (needle == _cachedMatchQuery && linesHash == _cachedMatchLineHash) {
+      _scheduleReportMatchCount(_matches.length);
+      return;
+    }
+    _cachedMatchQuery = needle;
+    _cachedMatchLineHash = linesHash;
+    if (needle.isEmpty) {
+      _matches = const <CodeSearchMatch>[];
+      _scheduleReportMatchCount(0);
+      return;
+    }
+    final List<CodeSearchMatch> found = <CodeSearchMatch>[];
+    for (int i = 0; i < lines.length; i++) {
+      final String plain = _spansPlainText(lines[i].spans).toLowerCase();
+      int at = 0;
+      while (true) {
+        final int idx = plain.indexOf(needle, at);
+        if (idx < 0) break;
+        found.add(
+          CodeSearchMatch(
+            lineIndex: i,
+            start: idx,
+            end: idx + needle.length,
+          ),
+        );
+        at = idx + needle.length;
+      }
+    }
+    _matches = found;
+    _scheduleReportMatchCount(found.length);
   }
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     final TextStyle base = AppType.monoCode;
+    final TextStyle defaultStyle = DefaultTextStyle.of(context).style;
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextDirection dir = Directionality.of(context);
     final _OutlineKey key = _OutlineKey(
       source: widget.source,
       raw: widget.raw,
       folds: widget.foldable ? _folds : 0,
       colors: c,
       env: widget.env,
+      scaler: scaler,
+      defaultStyle: defaultStyle,
     );
     if (_outline == null || key != _key) {
       _outline = JsonOutline.of(
@@ -538,7 +771,14 @@ class _SliverCodeViewState extends State<SliverCodeView>
         raw: widget.raw,
       );
       _key = key;
-      final (double widest, double height) = _measure(_outline!.lines, base);
+      _pendingObservedWidth = 0;
+      final (double widest, double height) = _measure(
+        _outline!.lines,
+        base,
+        defaultStyle: defaultStyle,
+        scaler: scaler,
+        dir: dir,
+      );
       _widest = widest;
       _lineHeight = height;
     }
@@ -546,28 +786,58 @@ class _SliverCodeViewState extends State<SliverCodeView>
     final List<CodeLine> lines = widget.maxLines == null
         ? outline.lines
         : outline.lines.take(widget.maxLines!).toList(growable: false);
+    _ensureMatches(lines);
+    final Map<int, List<(int, CodeSearchMatch)>> matchesByLine =
+        <int, List<(int, CodeSearchMatch)>>{};
+    for (int i = 0; i < _matches.length; i++) {
+      final CodeSearchMatch m = _matches[i];
+      (matchesByLine[m.lineIndex] ??= <(int, CodeSearchMatch)>[]).add((i, m));
+    }
+    final int clampedActive = _matches.isEmpty
+        ? -1
+        : widget.activeMatchIndex.clamp(0, _matches.length - 1);
+    final int? activeLineIdx =
+        clampedActive >= 0 ? _matches[clampedActive].lineIndex : null;
 
     if (widget.wrap) {
-      return SliverList.builder(
-        itemCount: lines.length,
-        itemBuilder: (BuildContext context, int i) =>
-            _Line(line: lines[i], wrap: true, onToggleFold: _toggle),
+      return SliverLayoutBuilder(
+        builder: (BuildContext context, SliverConstraints constraints) {
+          _lastPrecedingExtent = constraints.precedingScrollExtent;
+          _lastAvailable = constraints.crossAxisExtent - _gutter;
+          return SliverList.builder(
+            itemCount: lines.length,
+            itemBuilder: (BuildContext context, int i) => _Line(
+              key: activeLineIdx == i ? _activeLineKey : null,
+              line: lines[i],
+              wrap: true,
+              lineMatches: matchesByLine[i],
+              activeMatchGlobalIndex: clampedActive,
+              onToggleFold: _toggle,
+            ),
+          );
+        },
       );
     }
 
     // How far the widest line runs past the viewport plus trailing end space.
     return SliverLayoutBuilder(
       builder: (BuildContext context, SliverConstraints constraints) {
+        _lastPrecedingExtent = constraints.precedingScrollExtent;
         final double available = constraints.crossAxisExtent - _gutter;
+        _lastAvailable = available;
         _overflowX = math.max(0, _widest + Space.lg - available);
         if (_offsetX > _overflowX + _maxOverscroll) _offsetX = _overflowX;
         return SliverList.builder(
           itemCount: lines.length,
           itemBuilder: (BuildContext context, int i) => _Line(
+            key: activeLineIdx == i ? _activeLineKey : null,
             line: lines[i],
             wrap: false,
             offsetX: _offsetX,
             height: _lineHeight,
+            lineMatches: matchesByLine[i],
+            activeMatchGlobalIndex: clampedActive,
+            onWidthMeasured: _onObservedLineWidth,
             onHorizontalDragStart: _overflowX > 0 ? _dragStart : null,
             onHorizontalDrag: _overflowX > 0 ? _drag : null,
             onHorizontalDragEnd: _overflowX > 0 ? _dragEnd : null,
@@ -589,24 +859,246 @@ class _SliverCodeViewState extends State<SliverCodeView>
   /// The number column plus the fold caret.
   static const double _gutter = 52;
 
-  /// The width of the longest line and the height of any line.
-  ///
-  /// Measuring the longest string is enough: every line shares one monospaced
-  /// style, so the longest string is the widest line and one layout answers
-  /// for the whole document.
-  (double, double) _measure(List<CodeLine> lines, TextStyle base) {
-    String longest = '';
-    for (final CodeLine line in lines) {
-      if (line.text.length > longest.length) longest = line.text;
+  /// Measures top widest candidates using exact [defaultStyle] + line spans
+  /// so Skia metrics match the rendered [Text.rich] lines from frame 1.
+  (double, double) _measure(
+    List<CodeLine> lines,
+    TextStyle base, {
+    required TextStyle defaultStyle,
+    required TextScaler scaler,
+    required TextDirection dir,
+  }) {
+    if (lines.isEmpty) {
+      final TextPainter emptyPainter = TextPainter(
+        text: TextSpan(text: ' ', style: defaultStyle.merge(base)),
+        textDirection: dir,
+        textScaler: scaler,
+      )..layout();
+      final (double, double) out = (emptyPainter.width, emptyPainter.height);
+      emptyPainter.dispose();
+      return out;
     }
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: longest.isEmpty ? ' ' : longest, style: base),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+
+    // Measure height using a single plain sample line, and measure width across
+    // the top candidate lines (both longest by char count and widest candidates).
+    final List<CodeLine> sorted = List<CodeLine>.of(lines)
+      ..sort((CodeLine a, CodeLine b) => b.text.length.compareTo(a.text.length));
+    final List<CodeLine> candidates = sorted.take(12).toList(growable: false);
+
+    double widest = 0;
+    double lineHeight = 0;
+    for (final CodeLine line in candidates) {
+      final bool hasWidgetSpan = line.spans.any((InlineSpan s) => s is! TextSpan);
+      if (hasWidgetSpan) {
+        final TextPainter p = TextPainter(
+          text: TextSpan(
+            text: '${line.text} { 999 items }',
+            style: defaultStyle.merge(base),
+          ),
+          textDirection: dir,
+          textScaler: scaler,
+        )..layout();
+        if (p.width > widest) widest = p.width;
+        if (lineHeight == 0) lineHeight = p.height;
+        p.dispose();
+      } else {
+        final TextPainter p = TextPainter(
+          text: TextSpan(
+            style: defaultStyle,
+            children: line.spans,
+          ),
+          textDirection: dir,
+          textScaler: scaler,
+        )..layout();
+        if (p.width > widest) widest = p.width;
+        if (lineHeight == 0) lineHeight = p.height;
+        p.dispose();
+      }
+    }
+    if (lineHeight == 0) {
+      final TextPainter fallback = TextPainter(
+        text: TextSpan(text: ' ', style: defaultStyle.merge(base)),
+        textDirection: dir,
+        textScaler: scaler,
+      )..layout();
+      lineHeight = fallback.height;
+      fallback.dispose();
+    }
+    return (widest, lineHeight);
+  }
+
+  static double _measureSubspanWidth(
+    List<InlineSpan> spans,
+    int charEnd, {
+    required TextStyle defaultStyle,
+    required TextDirection dir,
+    required TextScaler scaler,
+  }) {
+    if (charEnd <= 0) return 0;
+    final List<InlineSpan> prefix = _slicePrefixSpans(spans, charEnd);
+    if (prefix.isEmpty || prefix.any((InlineSpan s) => s is! TextSpan)) {
+      final String sub = _spansPlainText(spans);
+      final int clamped = charEnd.clamp(0, sub.length);
+      final TextPainter p = TextPainter(
+        text: TextSpan(
+          text: sub.substring(0, clamped),
+          style: defaultStyle.merge(AppType.monoCode),
+        ),
+        textDirection: dir,
+        textScaler: scaler,
+      )..layout();
+      final double w = p.width;
+      p.dispose();
+      return w;
+    }
+    final TextPainter p = TextPainter(
+      text: TextSpan(style: defaultStyle, children: prefix),
+      textDirection: dir,
+      textScaler: scaler,
     )..layout();
-    final (double, double) out = (painter.width, painter.height);
-    painter.dispose();
-    return out;
+    final double w = p.width;
+    p.dispose();
+    return w;
+  }
+}
+
+String _spansPlainText(List<InlineSpan> spans) {
+  final StringBuffer out = StringBuffer();
+  void walk(List<InlineSpan> list) {
+    for (final InlineSpan span in list) {
+      if (span is TextSpan) {
+        if (span.text != null) out.write(span.text);
+        if (span.children != null) walk(span.children!);
+      } else {
+        out.write('\uFFFC');
+      }
+    }
+  }
+
+  walk(spans);
+  return out.toString();
+}
+
+List<InlineSpan> _slicePrefixSpans(List<InlineSpan> spans, int remaining) {
+  final List<InlineSpan> out = <InlineSpan>[];
+  int left = remaining;
+  void walk(List<InlineSpan> list, TextStyle? parentStyle) {
+    for (final InlineSpan span in list) {
+      if (left <= 0) return;
+      if (span is TextSpan) {
+        final TextStyle? effective =
+            parentStyle == null ? span.style : parentStyle.merge(span.style);
+        final String? t = span.text;
+        if (t != null && t.isNotEmpty) {
+          if (t.length <= left) {
+            out.add(TextSpan(text: t, style: effective));
+            left -= t.length;
+          } else {
+            out.add(TextSpan(text: t.substring(0, left), style: effective));
+            left = 0;
+            return;
+          }
+        }
+        if (span.children != null) walk(span.children!, effective);
+      } else {
+        out.add(span);
+        left -= 1;
+      }
+    }
+  }
+
+  walk(spans, null);
+  return out;
+}
+
+List<InlineSpan> _highlightLineSpans(
+  List<InlineSpan> spans, {
+  required List<(int, CodeSearchMatch)> matches,
+  required int activeGlobalIndex,
+  required AppColors colors,
+}) {
+  final List<InlineSpan> out = <InlineSpan>[];
+  int cursor = 0;
+
+  void emitSlice(String text, TextStyle? style, int startOffset) {
+    int pos = 0;
+    for (final (int globalIdx, CodeSearchMatch m) in matches) {
+      final int relStart = m.start - startOffset;
+      final int relEnd = m.end - startOffset;
+      if (relEnd <= pos || relStart >= text.length) continue;
+      if (relStart > pos) {
+        out.add(TextSpan(text: text.substring(pos, relStart), style: style));
+      }
+      final int sliceStart = math.max(pos, relStart);
+      final int sliceEnd = math.min(text.length, relEnd);
+      final bool isActive = globalIdx == activeGlobalIndex;
+      out.add(
+        TextSpan(
+          text: text.substring(sliceStart, sliceEnd),
+          style: (style ?? const TextStyle()).copyWith(
+            color: isActive ? colors.onPrimary : colors.onPrimaryContainer,
+            backgroundColor:
+                isActive ? colors.primary : colors.primaryContainer,
+          ),
+        ),
+      );
+      pos = sliceEnd;
+    }
+    if (pos < text.length) {
+      out.add(TextSpan(text: text.substring(pos), style: style));
+    }
+  }
+
+  void walk(List<InlineSpan> list, TextStyle? parentStyle) {
+    for (final InlineSpan span in list) {
+      if (span is TextSpan) {
+        final TextStyle? effective =
+            parentStyle == null ? span.style : parentStyle.merge(span.style);
+        final String? t = span.text;
+        if (t != null && t.isNotEmpty) {
+          emitSlice(t, effective, cursor);
+          cursor += t.length;
+        }
+        if (span.children != null) walk(span.children!, effective);
+      } else {
+        out.add(span);
+        cursor += 1;
+      }
+    }
+  }
+
+  walk(spans, null);
+  return out;
+}
+
+class _ObserveWidth extends SingleChildRenderObjectWidget {
+  const _ObserveWidth({required this.onWidth, super.child});
+
+  final ValueChanged<double> onWidth;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderObserveWidth(onWidth);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderObserveWidth renderObject,
+  ) {
+    renderObject.onWidth = onWidth;
+  }
+}
+
+class _RenderObserveWidth extends RenderProxyBox {
+  _RenderObserveWidth(this.onWidth);
+
+  ValueChanged<double> onWidth;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final double w = child?.size.width ?? 0;
+    if (w > 0) onWidth(w);
   }
 }
 
@@ -616,10 +1108,14 @@ class _Line extends StatelessWidget {
     required this.wrap,
     this.offsetX = 0,
     this.height,
+    this.lineMatches,
+    this.activeMatchGlobalIndex = -1,
+    this.onWidthMeasured,
     this.onHorizontalDragStart,
     this.onHorizontalDrag,
     this.onHorizontalDragEnd,
     this.onToggleFold,
+    super.key,
   });
 
   final CodeLine line;
@@ -631,6 +1127,9 @@ class _Line extends StatelessWidget {
   /// The measured height of one line, which a sideways line needs because it
   /// sizes itself to what it is given rather than to its text.
   final double? height;
+  final List<(int, CodeSearchMatch)>? lineMatches;
+  final int activeMatchGlobalIndex;
+  final ValueChanged<double>? onWidthMeasured;
   final ValueChanged<DragStartDetails>? onHorizontalDragStart;
   final ValueChanged<DragUpdateDetails>? onHorizontalDrag;
   final ValueChanged<DragEndDetails>? onHorizontalDragEnd;
@@ -640,6 +1139,15 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     final bool canFold = line.foldPath != null && onToggleFold != null;
+    final List<InlineSpan> spans =
+        lineMatches == null || lineMatches!.isEmpty
+        ? line.spans
+        : _highlightLineSpans(
+            line.spans,
+            matches: lineMatches!,
+            activeGlobalIndex: activeMatchGlobalIndex,
+            colors: c,
+          );
     // 32dp for the number, 20dp for the fold caret: the board's own gutter.
     final Widget gutter = Row(
       children: <Widget>[
@@ -666,11 +1174,14 @@ class _Line extends StatelessWidget {
       ],
     );
 
-    final Widget text = Text.rich(
-      TextSpan(children: line.spans),
+    final Widget rich = Text.rich(
+      TextSpan(children: spans),
       softWrap: wrap,
-      overflow: wrap ? TextOverflow.clip : TextOverflow.clip,
+      overflow: TextOverflow.clip,
     );
+    final Widget text = onWidthMeasured != null && !wrap
+        ? _ObserveWidth(onWidth: onWidthMeasured!, child: rich)
+        : rich;
 
     Widget row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -826,6 +1337,8 @@ class _OutlineKey {
     required this.folds,
     required this.colors,
     required this.env,
+    required this.scaler,
+    required this.defaultStyle,
   });
 
   final String source;
@@ -833,6 +1346,8 @@ class _OutlineKey {
   final int folds;
   final AppColors colors;
   final Environment? env;
+  final TextScaler scaler;
+  final TextStyle defaultStyle;
 
   @override
   bool operator ==(Object other) =>
@@ -841,8 +1356,11 @@ class _OutlineKey {
       other.folds == folds &&
       identical(other.colors, colors) &&
       identical(other.env, env) &&
+      other.scaler == scaler &&
+      other.defaultStyle == defaultStyle &&
       other.source == source;
 
   @override
-  int get hashCode => Object.hash(source, raw, folds, colors, env);
+  int get hashCode =>
+      Object.hash(source, raw, folds, colors, env, scaler, defaultStyle);
 }

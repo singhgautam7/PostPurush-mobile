@@ -66,14 +66,16 @@ class _ThemeScreenState extends ConsumerState<ThemeScreen> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         enableFeedback: false,
-        splashFactory: NoSplash.splashFactory,
+        borderRadius: Radii.cardR,
+        overlayColor: rowPressedLayer(c),
         onTap: enabled && onChanged != null
             ? () {
                 AppHaptics.tick();
                 onChanged(!value);
               }
             : null,
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 72),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: AnimatedOpacity(
             opacity: enabled ? 1 : 0.38,
@@ -149,11 +151,11 @@ class _ThemeScreenState extends ConsumerState<ThemeScreen> {
               const SizedBox(height: Space.md),
               optionCard(
                 leading: Container(
-                  width: 32,
-                  height: 32,
+                  width: 40,
+                  height: 40,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: c.outline),
                   ),
                   child: Row(
@@ -184,11 +186,11 @@ class _ThemeScreenState extends ConsumerState<ThemeScreen> {
                 child: optionCard(
                   enabled: !isLightMode,
                   leading: Container(
-                    width: 32,
-                    height: 32,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: const Color(0xFF000000),
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: c.outlineStrong),
                     ),
                   ),
@@ -228,7 +230,10 @@ class _ThemeScreenState extends ConsumerState<ThemeScreen> {
                 highlighted: s.dynamicColor && wallpaperAvailable,
                 enabled: wallpaperAvailable,
                 leading: !wallpaperAvailable
-                    ? Icon(Icons.wallpaper_rounded, color: c.iconMuted)
+                    ? const AppIconTile(
+                        icon: Icons.wallpaper_rounded,
+                        muted: true,
+                      )
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         spacing: 4,
@@ -359,7 +364,8 @@ class _FamilyCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           enableFeedback: false,
-          splashFactory: NoSplash.splashFactory,
+          borderRadius: Radii.cardR,
+          overlayColor: rowPressedLayer(c),
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.all(selected ? 13 : 14),

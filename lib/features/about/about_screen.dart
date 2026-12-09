@@ -164,11 +164,12 @@ class _AboutRow extends StatelessWidget {
     return AppRow(
       title: title,
       subtitle: subtitle,
-      leading: Icon(icon, size: IconSpec.small, color: c.icon),
+      minHeight: 72,
+      leading: AppIconTile(icon: icon),
       trailing: Icon(
         external ? Icons.open_in_new_rounded : Icons.chevron_right_rounded,
-        size: IconSpec.small,
-        color: c.onSurfaceMuted,
+        size: 20,
+        color: c.onSurfaceVariant,
       ),
       onTap: onTap,
     );
@@ -246,22 +247,30 @@ class PermissionsScreen extends StatelessWidget {
               spacing: Space.xs,
               children: <Widget>[
                 Row(
-                  spacing: Space.sm,
+                  spacing: Space.md,
                   children: <Widget>[
-                    Icon(icon, size: IconSpec.small, color: c.iconMuted),
+                    AppIconTile(icon: icon),
                     Expanded(
-                      child: Text(
-                        title,
-                        style: AppType.titleMedium.copyWith(color: c.onSurface),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: <Widget>[
+                          Text(
+                            title,
+                            style: AppType.titleMedium.copyWith(
+                              color: c.onSurface,
+                            ),
+                          ),
+                          Text(
+                            badge,
+                            style: AppType.monoLabel.copyWith(color: c.accent),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  badge,
-                  style: AppType.monoLabel.copyWith(color: c.accent),
-                ),
-                const SizedBox(height: 2),
+                const SizedBox(height: Space.xs),
                 Text(
                   body,
                   style: AppType.body.copyWith(

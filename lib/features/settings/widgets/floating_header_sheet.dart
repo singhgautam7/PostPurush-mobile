@@ -189,7 +189,8 @@ class _OptionCard extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               enableFeedback: false,
-              splashFactory: NoSplash.splashFactory,
+              borderRadius: Radii.cardR,
+              overlayColor: rowPressedLayer(c),
               onTap: enabled ? onTap : null,
               child: Padding(
                 padding: selected

@@ -22,7 +22,9 @@ class EmptyState extends StatelessWidget {
     this.secondaryLabel,
     this.onSecondary,
     this.secondaryIcon,
+    this.footer,
     this.danger = false,
+    this.centered = false,
     this.topPadding = 120,
     super.key,
   });
@@ -36,7 +38,9 @@ class EmptyState extends StatelessWidget {
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
   final IconData? secondaryIcon;
+  final Widget? footer;
   final bool danger;
+  final bool centered;
 
   /// The board's empty states sit well down the page rather than centred.
   final double topPadding;
@@ -47,12 +51,13 @@ class EmptyState extends StatelessWidget {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         Space.screen,
-        topPadding,
+        centered ? Space.md : topPadding,
         Space.screen,
-        Space.bottomSafe,
+        centered ? Space.md : Space.bottomSafe,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         spacing: Space.lg,
         children: <Widget>[
           Container(
@@ -69,11 +74,16 @@ class EmptyState extends StatelessWidget {
               color: danger ? c.onDangerContainer : c.onPrimaryContainer,
             ),
           ),
-          Text(title, style: AppType.display.copyWith(color: c.onSurface)),
+          Text(
+            title,
+            textAlign: centered ? TextAlign.center : TextAlign.start,
+            style: AppType.display.copyWith(color: c.onSurface),
+          ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 300),
             child: Text(
               message,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
               style: AppType.body.copyWith(color: c.onSurfaceVariant),
             ),
           ),
@@ -81,6 +91,7 @@ class EmptyState extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: Space.sm),
               child: Wrap(
+                alignment: centered ? WrapAlignment.center : WrapAlignment.start,
                 spacing: Space.row,
                 runSpacing: Space.row,
                 children: <Widget>[
@@ -101,6 +112,7 @@ class EmptyState extends StatelessWidget {
                 ],
               ),
             ),
+          ?footer,
         ],
       ),
     );
